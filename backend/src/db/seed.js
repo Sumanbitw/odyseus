@@ -1,0 +1,224 @@
+import bcrypt from 'bcryptjs';
+import { pool, tx } from './pool.js';
+import { migrate } from './migrate.js';
+
+export const DEMO_PASSWORD = 'Odyssey123!';
+const day = 86400 * 1000;
+const ago = (d) => new Date(Date.now() - d * day);
+const ahead = (d, h = 10) => {
+  const t = new Date(Date.now() + d * day);
+  t.setUTCHours(h, 0, 0, 0);
+  return t;
+};
+
+export async function seed() {
+  await migrate();
+  const { rows } = await pool.query('SELECT count(*)::int AS n FROM users');
+  if (rows[0].n > 0) {
+    console.log('Database already has data. Run `npm run db:reset` to start fresh.');
+    return false;
+  }
+  const hash = await bcrypt.hash(DEMO_PASSWORD, 10);
+
+  await tx(async (db) => {
+    const one = async (sql, p) => (await db.query(sql, p)).rows[0];
+    const user = (email, name, role, department) =>
+      one(
+        'INSERT INTO users (email, name, password_hash, role, department) VALUES ($1,$2,$3,$4,$5) RETURNING *',
+        [email, name, hash, role, department],
+      );
+    const log = (actor, action, type, id, details = {}, at = new Date()) =>
+      db.query(
+        'INSERT INTO audit_log (actor_id, actor_name, action, entity_type, entity_id, details, created_at) VALUES ($1,$2,$3,$4,$5,$6,$7)',
+        [actor?.id ?? null, actor?.name ?? 'System', action, type, id, JSON.stringify(details), at],
+      );
+
+    const hr = await user('hr@odyssey.test', 'Priya Nair', 'hr_admin', 'People & Culture');
+    const mgr = await user('manager@odyssey.test', 'Arjun Mehta', 'manager', 'Engineering');
+    const mgr2 = await user('manager2@odyssey.test', 'Sara Khan', 'manager', 'Design');
+    const emp = await user('employee@odyssey.test', 'Rohan Das', 'employee', 'Engineering');
+    const emp2 = await user('employee2@odyssey.test', 'Meera Iyer', 'employee', 'Product');
+    const candUser = await user('candidate@odyssey.test', 'Ananya Rao', 'candidate', null);
+
+    const candidate = (name, email, headline, userId = null) =>
+      one(
+        'INSERT INTO candidates (user_id, name, email, headline, phone) VALUES ($1,$2,$3,$4,$5) RETURNING *',
+        [userId, name, email, headline, '+91 90000 00000'],
+      );
+    const cAnanya = await candidate('Ananya Rao', 'candidate@odyssey.test', 'Backend engineer, 5 yrs', candUser.id);
+    const cKabir = await candidate('Kabir Shah', 'kabir.shah@example.com', 'Platform engineer, 7 yrs');
+    const cLena = await candidate('Lena Fischer', 'lena.fischer@example.com', 'Staff engineer, 9 yrs');
+    const cDev = await candidate('Dev Patel', 'dev.patel@example.com', 'Full-stack developer, 4 yrs');
+    const cNoor = await candidate('Noor Ahmed', 'noor.ahmed@example.com', 'Backend engineer, 6 yrs');
+    const cTara = await candidate('Tara Menon', 'tara.menon@example.com', 'Senior backend engineer, 8 yrs');
+    const cIsha = await candidate('Isha Sen', 'isha.sen@example.com', 'Product designer, 5 yrs');
+    const cOmar = await candidate('Omar Siddiqui', 'omar.siddiqui@example.com', 'UX designer, 3 yrs');
+
+    const request = (r, status, extra = {}) =>
+      one(
+        `INSERT INTO hiring_requests (title, department, team, headcount, salary_min, salary_max, currency, budget,
+           target_join_date, justification, status, requester_id, decided_by, decided_at, decision_reason, created_at)
+         VALUES ($1,$2,$3,$4,$5,$6,'USD',$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING *`,
+        [r.title, r.department, r.team, r.headcount, r.min, r.max, r.budget, r.join, r.why, status, r.by.id,
+          extra.decided ? hr.id : null, extra.decided ? ago(extra.days ?? 10) : null, extra.reason ?? null, ago(extra.created ?? 14)],
+      );
+
+    const rBackend = await request(
+      { title: 'Senior Backend Engineer', department: 'Engineering', team: 'Platform', headcount: 2, min: 130000,
+        max: 170000, budget: 340000, join: '2027-02-01', why: 'Platform roadmap needs two more senior engineers for the Q1 scale-up.', by: mgr },
+      'approved', { decided: true, days: 12, created: 14 },
+    );
+    const rDesign = await request(
+      { title: 'Product Designer', department: 'Design', team: 'Growth', headcount: 2, min: 90000, max: 120000,
+        budget: 240000, join: '2027-01-15', why: 'Growth squad has no dedicated designer.', by: mgr2 },
+      'approved', { decided: true, days: 20, created: 25 },
+    );
+    const rEm = await request(
+      { title: 'Engineering Manager (Internal)', department: 'Engineering', team: 'Payments', headcount: 1, min: 160000,
+        max: 200000, budget: 200000, join: '2027-03-01', why: 'Open to internal moves first.', by: mgr },
+      'approved', { decided: true, days: 5, created: 8 },
+    );
+    await request(
+      { title: 'Data Analyst', department: 'Product', team: 'Insights', headcount: 1, min: 70000, max: 95000,
+        budget: 95000, join: '2027-03-15', why: 'Self-serve reporting is bottlenecked on one analyst.', by: mgr2 },
+      'pending_approval', { created: 2 },
+    );
+    await request(
+      { title: 'Customer Success Lead', department: 'Customer Success', team: null, headcount: 1, min: null, max: null,
+        budget: null, join: null, why: null, by: mgr },
+      'draft', { created: 1 },
+    );
+    await db.query(
+      `UPDATE hiring_requests SET decision_reason = 'Please attach the split between salary and bonus.', status = 'sent_back',
+              decided_by = $2, decided_at = now() WHERE id = $1`,
+      [(await request({ title: 'Support Engineer', department: 'Engineering', team: 'Support', headcount: 1, min: 60000, max: 80000,
+        budget: 80000, join: '2027-02-20', why: 'Ticket volume has doubled.', by: mgr }, 'draft', { created: 4 })).id, hr.id],
+    );
+
+    for (const r of [rBackend, rDesign, rEm]) {
+      await log(r.requester_id === mgr.id ? mgr : mgr2, 'request.submitted', 'hiring_request', r.id, {}, ago(13));
+      await log(hr, 'request.approve', 'hiring_request', r.id, { reason: null }, ago(11));
+    }
+
+    const job = (r, o) =>
+      one(
+        `INSERT INTO jobs (request_id, title, description, department, location, employment_type, visibility, status, openings,
+           filled, created_by, published_at, closed_at) VALUES ($1,$2,$3,$4,$5,'full_time',$6,'active',$7,$8,$9,$10,NULL) RETURNING *`,
+        [r.id, r.title, o.description, r.department, o.location, o.visibility ?? 'public', r.headcount, o.filled ?? 0, hr.id, ago(o.published)],
+      );
+    const jBackend = await job(rBackend, {
+      location: 'Bengaluru / Remote',
+      description:
+        'Own the services that power the Odyssey platform.\n\nYou will design APIs, improve reliability and mentor engineers. Strong Node.js or Go and PostgreSQL experience expected.',
+      published: 10,
+    });
+    const jDesign = await job(rDesign, {
+      location: 'Mumbai',
+      description: 'Shape the end-to-end experience of our growth surfaces, from research to polished UI.',
+      published: 18, filled: 0,
+    });
+    await job(rEm, {
+      location: 'Bengaluru',
+      description: 'Lead the Payments engineering team. Internal applicants and referrals from within the company only.',
+      visibility: 'internal', published: 4,
+    });
+
+    const application = (j, c, source, stage, daysAgo, extra = {}) =>
+      one(
+        `INSERT INTO applications (job_id, candidate_id, source, stage, created_at, stage_changed_at, screening_notes,
+           rejection_reason, joined_at, selection_exception_reason) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,NULL) RETURNING *`,
+        [j.id, c.id, source, stage, ago(daysAgo), ago(Math.max(daysAgo - 2, 0)), extra.notes ?? null, extra.reject ?? null, extra.joined ?? null],
+      );
+
+    const aAnanya = await application(jBackend, cAnanya, 'careers_site', 'applied', 2);
+    await application(jBackend, cKabir, 'careers_site', 'screening', 6);
+    const aLena = await application(jBackend, cLena, 'sourced', 'interview', 9);
+    const aDev = await application(jBackend, cDev, 'referral', 'shortlisted', 7);
+    const aNoor = await application(jBackend, cNoor, 'careers_site', 'selected', 12);
+    const aTara = await application(jBackend, cTara, 'referral', 'offered', 14);
+    await application(jBackend, cOmar, 'careers_site', 'rejected', 8, { reject: 'Portfolio is not a fit for a backend role.' });
+    const aIsha = await application(jDesign, cIsha, 'referral', 'joined', 70, { joined: ago(60) });
+    await db.query('UPDATE jobs SET filled = 1 WHERE id = $1', [jDesign.id]);
+    void aAnanya;
+
+    // interviews: Lena has one scorecard in (hidden from the others until they submit their own)
+    const iv = await one(
+      `INSERT INTO interviews (application_id, round_name, mode, scheduled_at, duration_min, location, status, created_by)
+       VALUES ($1,'Technical round','google_meet',$2,60,'https://meet.google.com/odyssey-demo','scheduled',$3) RETURNING *`,
+      [aLena.id, ahead(1, 11), hr.id],
+    );
+    await db.query('INSERT INTO interview_panel (interview_id, user_id) VALUES ($1,$2), ($1,$3)', [iv.id, mgr.id, emp.id]);
+    await db.query(
+      `INSERT INTO scorecards (interview_id, interviewer_id, rating, recommendation, strengths, concerns)
+       VALUES ($1,$2,4,'yes','Clear system design thinking, strong on trade-offs.','Less depth on observability.')`,
+      [iv.id, mgr.id],
+    );
+    const iv2 = await one(
+      `INSERT INTO interviews (application_id, round_name, mode, scheduled_at, duration_min, location, status, created_by)
+       VALUES ($1,'Technical round','zoom',$2,60,'https://zoom.us/j/123456','completed',$3) RETURNING *`,
+      [aNoor.id, ago(4), hr.id],
+    );
+    await db.query('INSERT INTO interview_panel (interview_id, user_id) VALUES ($1,$2), ($1,$3)', [iv2.id, mgr.id, emp.id]);
+    await db.query(
+      `INSERT INTO scorecards (interview_id, interviewer_id, rating, recommendation, strengths) VALUES
+       ($1,$2,5,'strong_yes','Excellent communicator and very strong fundamentals.'),
+       ($1,$3,4,'yes','Solid debugging approach.')`,
+      [iv2.id, mgr.id, emp.id],
+    );
+
+    // Tara: offer already out
+    await db.query(
+      `INSERT INTO offers (application_id, salary, currency, joining_date, status, manager_approved_by, manager_approved_at,
+         hr_approved_by, hr_approved_at, sent_at, expires_at, created_by)
+       VALUES ($1,165000,'USD','2027-02-01','sent',$2,$3,$4,$3,$3,$5,$4)`,
+      [aTara.id, mgr.id, ago(1), hr.id, ahead(6)],
+    );
+
+    // Referrals: Rohan has a live referral + one in flight; Meera's referral has joined and is reward-eligible
+    const referral = (job, by, cand, app, extra = {}) =>
+      one(
+        `INSERT INTO referrals (job_id, referrer_id, candidate_id, application_id, note, reward_amount, reward_status, retention_ends_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`,
+        [job.id, by.id, cand.id, app.id, extra.note ?? null, extra.amount ?? null, extra.status ?? 'none', extra.ends ?? null],
+      );
+    const points = (by, ref, event, p, at) =>
+      db.query('INSERT INTO point_events (user_id, referral_id, event, points, created_at) VALUES ($1,$2,$3,$4,$5)', [by.id, ref.id, event, p, at]);
+
+    const rfDev = await referral(jBackend, emp, cDev, aDev, { note: 'Worked together at my last company.' });
+    await points(emp, rfDev, 'accepted', 10, ago(7));
+    await points(emp, rfDev, 'shortlisted', 25, ago(5));
+    const rfTara = await referral(jBackend, emp, cTara, aTara, { note: 'Spoke at our meetup.' });
+    await points(emp, rfTara, 'accepted', 10, ago(14));
+    await points(emp, rfTara, 'shortlisted', 25, ago(12));
+    await points(emp, rfTara, 'interviewed', 40, ago(9));
+    const rfIsha = await referral(jDesign, emp2, cIsha, aIsha, {
+      amount: 1000, status: 'eligible', ends: ago(1),
+    });
+    for (const [e, p, d] of [['accepted', 10, 70], ['shortlisted', 25, 66], ['interviewed', 40, 62], ['hired', 200, 60], ['stayed_on', 150, 1]]) {
+      await points(emp2, rfIsha, e, p, ago(d));
+    }
+    await log(emp, 'referral.created', 'referral', rfDev.id, {}, ago(7));
+    await log(hr, 'application.joined', 'application', aIsha.id, {}, ago(60));
+
+    // onboarding checklist for Isha (history)
+    for (const [cat, title] of [['document', 'Government ID'], ['verification', 'Background verification'], ['equipment', 'Laptop and equipment']]) {
+      await db.query(
+        `INSERT INTO onboarding_items (application_id, category, title, status, completed_at) VALUES ($1,$2,$3,'done',$4)`,
+        [aIsha.id, cat, title, ago(62)],
+      );
+    }
+  });
+
+  console.log('Seeded demo data. All demo users share the password:', DEMO_PASSWORD);
+  console.log('  hr@odyssey.test, manager@odyssey.test, manager2@odyssey.test, employee@odyssey.test, employee2@odyssey.test, candidate@odyssey.test');
+  return true;
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  seed()
+    .then(() => pool.end())
+    .catch((err) => {
+      console.error(err);
+      process.exit(1);
+    });
+}
