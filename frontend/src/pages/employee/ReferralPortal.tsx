@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { api, useAct, useGet } from '../../api/client';
 import type { Job, MyReferral, ReferralSummary } from '../../api/types';
 import { Avatar, Badge, Button, Card, Empty, ErrorNote, Field, Loading, Modal, PageHeader, Tabs } from '../../components/ui';
@@ -10,8 +11,21 @@ import { Stat } from '../../components/ui';
 interface Leader { id: string; name: string; department: string | null; points: number; hires: number; level: string }
 type Tab = 'jobs' | 'mine' | 'hall' | 'points';
 
+const PATH_TAB: Record<string, Tab> = {
+  '/openings': 'jobs', '/referrals': 'jobs', '/my-referrals': 'mine', '/rewards': 'points', '/recognition': 'hall',
+};
+const TAB_PATH: Record<Tab, string> = { jobs: '/openings', mine: '/my-referrals', hall: '/recognition', points: '/rewards' };
+const TAB_COPY: Record<Tab, [string, string]> = {
+  jobs: ['Job openings', 'Roles you can refer someone for.'],
+  mine: ['My referrals', 'Where each person you referred stands, and the reward if they join and stay.'],
+  hall: ['Recognition', 'People whose referrals have hired and stayed.'],
+  points: ['My rewards', 'How points, levels and the reward add up.'],
+};
+
 export function ReferralPortal() {
-  const [tab, setTab] = useState<Tab>('jobs');
+  const loc = useLocation();
+  const nav = useNavigate();
+  const tab = PATH_TAB[loc.pathname] ?? 'jobs';
   const [referring, setReferring] = useState<Job | null>(null);
   const summary = useGet<ReferralSummary>('/referrals/summary');
   const jobs = useGet<{ jobs: Job[] }>('/jobs');
@@ -21,7 +35,10 @@ export function ReferralPortal() {
 
   return (
     <div className="section-gap">
-      <PageHeader title="Referral portal" sub="Turn every employee into a talent scout. Points reward quality, not volume." />
+      <PageHeader
+        title={loc.pathname === '/referrals' ? 'Refer a friend' : TAB_COPY[tab][0]}
+        sub={loc.pathname === '/referrals' ? 'Pick an open role and refer someone you would work with again.' : TAB_COPY[tab][1]}
+      />
       {s && (
         <div className="grid cols-2">
           <div className="level-card">
@@ -52,7 +69,7 @@ export function ReferralPortal() {
         </div>
       )}
 
-      <Tabs<Tab> value={tab} onChange={setTab} tabs={[
+      <Tabs<Tab> value={tab} onChange={(id) => nav(TAB_PATH[id])} tabs={[
         { id: 'jobs', label: 'Browse jobs', count: jobs.data?.jobs.length }, { id: 'mine', label: 'My referrals', count: mine.data?.referrals.length },
         { id: 'hall', label: 'Hall of Fame' }, { id: 'points', label: 'How points work' },
       ]} />

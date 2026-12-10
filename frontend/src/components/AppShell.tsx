@@ -1,89 +1,32 @@
-import { useState } from 'react';
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { post, useAct, useGet } from '../api/client';
-import type { Notification, Role } from '../api/types';
-import { Icon, Logo, type IconName } from './Icon';
+import type { Notification, Offer, Overview, Role } from '../api/types';
+import { Icon, Logo } from './Icon';
 import { Avatar } from './ui';
 import { ROLE_LABEL, timeAgo } from '../lib/format';
+import { NAV, navActive, type NavItem } from '../nav';
 
-interface NavItem { to: string; label: string; icon: IconName; badge?: string }
-interface NavGroup { title: string; items: NavItem[] }
+function greet() {
+  const h = new Date().getHours();
+  return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+}
 
-const NAV: Record<Role, NavGroup[]> = {
-  hr_admin: [
-    { title: 'Overview', items: [{ to: '/dashboard', label: 'Dashboard', icon: 'chart' }] },
-    {
-      title: 'Hiring',
-      items: [
-        { to: '/requests', label: 'Requests', icon: 'file', badge: 'pendingRequests' },
-        { to: '/jobs', label: 'Jobs', icon: 'globe' },
-        { to: '/pipeline', label: 'Pipeline', icon: 'inbox' },
-        { to: '/interviews', label: 'Interviews', icon: 'video' },
-        { to: '/offers', label: 'Offers', icon: 'award', badge: 'offersAwaitingApproval' },
-      ],
-    },
-    {
-      title: 'Referrals',
-      items: [
-        { to: '/referral-rewards', label: 'Rewards', icon: 'wallet', badge: 'rewardsToApprove' },
-        { to: '/referrals', label: 'Referral portal', icon: 'gift' },
-      ],
-    },
-    {
-      title: 'Workspace',
-      items: [
-        { to: '/my-interviews', label: 'My interviews', icon: 'calendar' },
-        { to: '/team', label: 'Team', icon: 'users' },
-        { to: '/settings', label: 'Settings', icon: 'settings' },
-        { to: '/audit', label: 'Audit log', icon: 'history' },
-      ],
-    },
-  ],
-  manager: [
-    { title: 'Overview', items: [{ to: '/dashboard', label: 'Dashboard', icon: 'home' }] },
-    {
-      title: 'Hiring',
-      items: [
-        { to: '/requests', label: 'My requests', icon: 'file' },
-        { to: '/jobs', label: 'My jobs', icon: 'globe' },
-        { to: '/pipeline', label: 'Candidates', icon: 'inbox' },
-        { to: '/offers', label: 'Offers', icon: 'award' },
-      ],
-    },
-    {
-      title: 'Workspace',
-      items: [
-        { to: '/my-interviews', label: 'My interviews', icon: 'calendar' },
-        { to: '/referrals', label: 'Referral portal', icon: 'gift' },
-      ],
-    },
-  ],
-  employee: [
-    {
-      title: 'Workspace',
-      items: [
-        { to: '/referrals', label: 'Referral portal', icon: 'gift' },
-        { to: '/my-interviews', label: 'My interviews', icon: 'calendar' },
-      ],
-    },
-  ],
-  candidate: [
-    {
-      title: 'My journey',
-      items: [
-        { to: '/my-applications', label: 'My applications', icon: 'route' },
-        { to: '/careers', label: 'Open roles', icon: 'search' },
-      ],
-    },
-  ],
-};
+export { greet };
+
+function itemOn(item: NavItem, path: string, search: string) {
+  const due = search.includes('due=1');
+  if (item.to.includes('due=1')) return path === '/my-interviews' && due;
+  if (item.to === '/my-interviews') return (path === '/my-interviews' || path.startsWith('/my-interviews/')) && !due || (item.match.includes('/calendar') && path.startsWith('/calendar') && !due);
+  return navActive(item, path);
+}
 
 function Notifications({ onClose }: { onClose: () => void }) {
   const { data } = useGet<{ notifications: Notification[]; unread: number }>('/notifications');
   const readAll = useAct(() => post('/notifications/read-all'));
   return (
-    <div className="popover">
+    <div className="popover" role="dialog" aria-label="Notifications">
       <header>
         Notifications
         <button className="btn btn-ghost btn-sm" onClick={() => readAll.mutate()}>Mark all read</button>
@@ -92,7 +35,7 @@ function Notifications({ onClose }: { onClose: () => void }) {
       {data?.notifications.map((n) => (
         <Link
           key={n.id}
-          to={n.link || '#'}
+          to={n.link || '/dashboard'}
           className={`note-item ${n.readAt ? '' : 'unread'}`}
           onClick={() => { post(`/notifications/${n.id}/read`).catch(() => {}); onClose(); }}
         >
@@ -105,53 +48,178 @@ function Notifications({ onClose }: { onClose: () => void }) {
   );
 }
 
+function Palette({ role, onClose }: { role: Role; onClose: () => void }) {
+  const nav = useNavigate();
+  const [q, setQ] = useState('');
+  const [i, setI] = useState(0);
+  const items = useMemo(() => {
+    const query = q.trim().toLowerCase();
+    return NAV[role].filter((n) => !query || n.label.toLowerCase().includes(query));
+  }, [q, role]);
+  useEffect(() => { setI(0); }, [q]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+      if (e.key === 'ArrowDown') { e.preventDefault(); setI((n) => Math.min(items.length - 1, n + 1)); }
+      if (e.key === 'ArrowUp') { e.preventDefault(); setI((n) => Math.max(0, n - 1)); }
+      if (e.key === 'Enter' && items[i]) { nav(items[i].to); onClose(); }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [i, items, nav, onClose]);
+  return (
+    <div className="modal-back" style={{ alignItems: 'flex-start' }} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="palette" role="dialog" aria-modal="true" aria-label="Search">
+        <div style={{ position: 'relative' }}>
+          <span style={{ position: 'absolute', left: 16, top: 16, color: 'var(--ink3)' }}><Icon name="search" size={18} /></span>
+          <input autoFocus placeholder="Search pages…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search Odyssey" />
+        </div>
+        <div className="res">
+          {items.length === 0 && <p className="muted" style={{ padding: 16 }}>No pages match “{q}”.</p>}
+          {items.map((item, k) => (
+            <button key={item.label} className={`hit ${k === i ? 'cur' : ''}`} onMouseEnter={() => setI(k)} onClick={() => { nav(item.to); onClose(); }}>
+              <Icon name={item.icon} size={16} />
+              <span>{item.label}</span>
+            </button>
+          ))}
+        </div>
+        <div className="row between small muted" style={{ padding: '8px 14px', borderTop: '1px solid var(--line)' }}>
+          <span><kbd>↑</kbd> <kbd>↓</kbd> move · <kbd>Enter</kbd> open</span>
+          <span><kbd>Esc</kbd> close</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function AppShell() {
   const { user, logout } = useAuth();
   const [open, setOpen] = useState(false);
-  const [showNotes, setShowNotes] = useState(false);
+  const [notes, setNotes] = useState(false);
+  const [menu, setMenu] = useState<'new' | 'me' | null>(null);
+  const [palette, setPalette] = useState(false);
   const loc = useLocation();
-  const { data: notes } = useGet<{ unread: number }>('/notifications', { refetchInterval: 30000 });
-  const { data: overview } = useGet<{ counts: Record<string, number> }>(user?.role === 'hr_admin' ? '/reports/overview' : null, { refetchInterval: 60000 });
+  const noteData = useGet<{ notifications: Notification[]; unread: number }>('/notifications', { refetchInterval: 30000 });
+  const overview = useGet<Overview>(user?.role === 'hr_admin' ? '/reports/overview' : null, { refetchInterval: 60000 });
+  const offers = useGet<{ offers: Offer[] }>(user && user.role !== 'candidate' && user.role !== 'employee' ? '/offers' : null);
+  const mine = useGet<{ interviews: { mySubmitted: boolean; status: string }[] }>(
+    user && user.role !== 'candidate' ? '/interviews/mine' : null,
+  );
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setPalette(true); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  useEffect(() => { setOpen(false); setMenu(null); setNotes(false); }, [loc.pathname, loc.search]);
+
   if (!user) return null;
+  const counts = overview.data?.counts;
+  const approvalCount = user.role === 'hr_admin'
+    ? (counts?.pendingRequests ?? 0) + (counts?.offersAwaitingApproval ?? 0)
+    : (offers.data?.offers ?? []).filter((o) => o.status === 'pending_manager' && o.requesterId === user.id).length;
+  const taskCount = user.role === 'hr_admin'
+    ? approvalCount + (counts?.rewardsToApprove ?? 0)
+    : user.role === 'candidate'
+      ? 0
+      : (mine.data?.interviews ?? []).filter((i) => !i.mySubmitted && i.status !== 'cancelled').length + approvalCount;
+
+  const badge = (item: NavItem) => {
+    if (item.badge === 'approvals') return approvalCount;
+    if (item.badge === 'tasks') return taskCount;
+    return 0;
+  };
+
+  const canCreate = user.role === 'hr_admin' || user.role === 'manager';
 
   return (
-    <div className="shell">
-      <aside className={`side ${open ? 'open' : ''}`}>
-        <Link to="/" className="brand">
-          <Logo size={38} />
-          <div><b>Odyssey</b><span>Talent journeys, made simple</span></div>
-        </Link>
-        {NAV[user.role].map((g) => (
-          <div key={g.title} className="nav" onClick={() => setOpen(false)}>
-            <div className="nav-group">{g.title}</div>
-            {g.items.map((i) => {
-              const count = i.badge ? overview?.counts?.[i.badge] : 0;
-              return (
-                <NavLink key={i.to} to={i.to} className={({ isActive }) => (isActive ? 'active' : '')}>
-                  <Icon name={i.icon} size={19} /> {i.label}
-                  {count ? <span className="dot">{count}</span> : null}
-                </NavLink>
-              );
-            })}
-          </div>
-        ))}
-        {showNotes && <Notifications onClose={() => setShowNotes(false)} />}
+    <div className="app">
+      <aside className={`side ${open ? 'open' : ''}`} aria-label="Main navigation">
+        <div className="side-head">
+          <Link to="/dashboard" className="brand">
+            <Logo size={34} />
+            <span>Odyssey</span>
+          </Link>
+        </div>
+        <nav className="side-scroll">
+          {NAV[user.role].map((item) => {
+            const n = badge(item);
+            const on = itemOn(item, loc.pathname, loc.search);
+            return (
+              <NavLink key={item.label} to={item.to} className={() => `nav-item ${on ? 'active' : ''}`} aria-current={on ? 'page' : undefined}>
+                <Icon name={item.icon} size={18} />
+                <span>{item.label}</span>
+                {n > 0 && <span className="count hot">{n}</span>}
+              </NavLink>
+            );
+          })}
+        </nav>
         <div className="side-foot">
-          <Avatar name={user.name} />
-          <div className="me"><b>{user.name}</b><span>{ROLE_LABEL[user.role]}</span></div>
-          <button className="icon-btn bell" aria-label="Notifications" onClick={() => setShowNotes((v) => !v)}>
-            <Icon name="bell" />
-            {notes && notes.unread > 0 && <span className="count">{notes.unread}</span>}
+          <button className="me-card" onClick={() => setMenu(menu === 'me' ? null : 'me')} aria-label={`Your profile: ${user.name}`}>
+            <Avatar name={user.name} size={26} />
+            <span className="grow" style={{ minWidth: 0 }}>
+              <b className="truncate">{user.name}</b>
+              <small className="truncate">{ROLE_LABEL[user.role]}</small>
+            </span>
+            <Icon name="chevD" size={14} />
           </button>
-          <button className="icon-btn" aria-label="Sign out" onClick={logout}><Icon name="logout" /></button>
         </div>
       </aside>
-      <div>
-        <div className="topbar">
-          <button className="icon-btn" aria-label="Menu" onClick={() => setOpen((v) => !v)}><Icon name="menu" /></button>
-          <Logo size={28} /><b>Odyssey</b>
-        </div>
-        <main className="main" key={loc.pathname}>
+      {open && <div className="side-scrim" onClick={() => setOpen(false)} />}
+      <div className="main-col">
+        <header className="topbar">
+          <button className="btn btn-ghost btn-icon only-sm" aria-label="Open menu" onClick={() => setOpen(true)}><Icon name="menu" size={20} /></button>
+          <button className="search-btn" onClick={() => setPalette(true)} aria-label="Search">
+            <Icon name="search" size={16} />
+            <span>{user.role === 'candidate' ? 'Search pages…' : 'Search pages…'}</span>
+            <kbd>Ctrl K</kbd>
+          </button>
+          <span className="grow" />
+          {canCreate && (
+            <button className="btn btn-primary btn-md" onClick={() => setMenu(menu === 'new' ? null : 'new')} aria-haspopup="menu">
+              <Icon name="plus" size={16} /> <span className="hide-sm">New</span>
+            </button>
+          )}
+          {user.role === 'employee' && (
+            <Link className="btn btn-primary btn-md" to="/referrals"><Icon name="send" size={16} /> <span className="hide-sm">Refer someone</span></Link>
+          )}
+          {user.role === 'candidate' && (
+            <Link className="btn btn-primary btn-md" to="/careers"><Icon name="search" size={16} /> <span className="hide-sm">Explore jobs</span></Link>
+          )}
+          <button className="btn btn-ghost btn-icon bell" aria-label="Notifications" onClick={() => { setNotes((v) => !v); setMenu(null); }}>
+            <Icon name="bell" size={19} />
+            {noteData.data && noteData.data.unread > 0 && <span className="count" />}
+          </button>
+          <button className="btn btn-ghost hide-sm" style={{ padding: '0 8px 0 4px', height: 44, boxShadow: 'none' }} onClick={() => setMenu(menu === 'me' ? null : 'me')}>
+            <Avatar name={user.name} />
+            <span style={{ textAlign: 'left', lineHeight: 1.25 }}>
+              <span className="strong small" style={{ display: 'block' }}>{user.name}</span>
+              <span className="xs faint" style={{ display: 'block', fontWeight: 500 }}>{ROLE_LABEL[user.role]}</span>
+            </span>
+            <Icon name="chevD" size={14} />
+          </button>
+        </header>
+        {notes && <Notifications onClose={() => setNotes(false)} />}
+        {menu === 'new' && (
+          <div className="menu" role="menu">
+            <Link to="/requests" onClick={() => setMenu(null)}><Icon name="file" size={16} /><span>Hiring request<small>Ask to hire for a role</small></span></Link>
+            {user.role === 'hr_admin' && <Link to="/jobs" onClick={() => setMenu(null)}><Icon name="briefcase" size={16} /><span>Job<small>From an approved request</small></span></Link>}
+            <Link to="/candidates" onClick={() => setMenu(null)}><Icon name="user" size={16} /><span>Candidate<small>People already in the pipeline</small></span></Link>
+          </div>
+        )}
+        {menu === 'me' && (
+          <div className="menu" role="menu">
+            <div style={{ padding: '8px 10px' }}><b>{user.name}</b><div className="small muted">{user.email}</div><div className="small muted">{ROLE_LABEL[user.role]}</div></div>
+            <hr />
+            <Link to="/profile" onClick={() => setMenu(null)}><Icon name="user" size={16} /> Profile</Link>
+            <button onClick={logout}><Icon name="logout" size={16} /> Sign out</button>
+          </div>
+        )}
+        {palette && <Palette role={user.role} onClose={() => setPalette(false)} />}
+        <main className="page" key={loc.pathname + loc.search}>
           <Outlet />
         </main>
       </div>

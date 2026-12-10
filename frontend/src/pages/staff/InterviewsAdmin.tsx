@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useGet } from '../../api/client';
 import { Badge, Card, Empty, ErrorNote, Loading, PageHeader, Tabs } from '../../components/ui';
+import { INTERVIEW_TABS, ModuleTabs } from '../../components/ModuleTabs';
 import { MODE_LABEL, dateTime } from '../../lib/format';
 
 interface Row {
@@ -16,6 +17,7 @@ export function InterviewsAdmin() {
   const rows = data?.interviews ?? [];
   return (
     <div className="section-gap">
+      <ModuleTabs label="Interviews" tabs={INTERVIEW_TABS} />
       <PageHeader title="Interviews" sub="Book rounds from a candidate's page. Every interviewer scores independently." />
       <Tabs value={tab} onChange={setTab} tabs={[{ id: 'scheduled', label: 'Upcoming' }, { id: 'completed', label: 'Completed' }, { id: 'cancelled', label: 'Cancelled' }]} />
       <Card>

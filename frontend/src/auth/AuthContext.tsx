@@ -69,4 +69,4 @@ export function useAuth() {
 }
 
 export const homeFor = (role: User['role']) =>
-  ({ hr_admin: '/dashboard', manager: '/dashboard', employee: '/referrals', candidate: '/my-applications' })[role];
+  ({ hr_admin: '/dashboard', manager: '/dashboard', employee: '/dashboard', candidate: '/dashboard' })[role];

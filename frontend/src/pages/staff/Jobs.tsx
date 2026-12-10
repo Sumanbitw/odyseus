@@ -13,6 +13,7 @@ type Filter = 'all' | Job['status'];
 
 export function Jobs() {
   const nav = useNavigate();
+  const { user } = useAuth();
   const { data, isLoading, error } = useGet<{ jobs: Job[] }>('/jobs?scope=manage');
   const [filter, setFilter] = useState<Filter>('all');
   const all = data?.jobs ?? [];
@@ -21,7 +22,7 @@ export function Jobs() {
 
   return (
     <div className="section-gap">
-      <PageHeader title="Jobs" sub="Every job started as an approved request." />
+      <PageHeader title={user?.role === 'manager' ? 'My job openings' : 'Jobs'} sub="Every job started as an approved request." />
       <Tabs<Filter>
         value={filter} onChange={setFilter}
         tabs={(['all', 'active', 'draft', 'paused', 'closed'] as Filter[]).map((s) => ({ id: s, label: s === 'all' ? 'All' : s[0].toUpperCase() + s.slice(1), count: count(s) }))}

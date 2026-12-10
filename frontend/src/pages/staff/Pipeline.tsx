@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { useGet } from '../../api/client';
 import type { ApplicationRow, Job, Stage } from '../../api/types';
 import { Badge, Card, Empty, ErrorNote, Loading, PageHeader, StageBadge, Tabs } from '../../components/ui';
+import { CANDIDATE_TABS, ModuleTabs } from '../../components/ModuleTabs';
+import { useAuth } from '../../auth/AuthContext';
 import { Icon } from '../../components/Icon';
 import { SOURCE_LABEL, timeAgo } from '../../lib/format';
 
@@ -19,6 +21,7 @@ const COLUMNS: { id: string; label: string; stages: Stage[] }[] = [
 
 export function Pipeline() {
   const nav = useNavigate();
+  const { user } = useAuth();
   const [view, setView] = useState<'board' | 'list'>('board');
   const [jobId, setJobId] = useState('');
   const [q, setQ] = useState('');
@@ -51,7 +54,8 @@ export function Pipeline() {
 
   return (
     <div className="section-gap">
-      <PageHeader title="Pipeline" sub="One pipeline, every source." />
+      <ModuleTabs label="Candidates" tabs={user?.role === 'hr_admin' ? CANDIDATE_TABS : CANDIDATE_TABS.filter((t) => t.to !== '/pools')} />
+      <PageHeader title="Pipeline board" sub="One pipeline, every source. Move across the journey from applied to joined." />
       <div className="row">
         <Tabs<'board' | 'list'> value={view} onChange={setView} tabs={[{ id: 'board', label: 'Board' }, { id: 'list', label: 'List' }]} />
         <select style={{ width: 240 }} value={jobId} onChange={(e) => setJobId(e.target.value)} aria-label="Filter by job">

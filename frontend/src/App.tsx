@@ -15,9 +15,17 @@ import { InterviewsAdmin } from './pages/staff/InterviewsAdmin';
 import { Offers } from './pages/staff/Offers';
 import { ReferralRewards } from './pages/staff/ReferralRewards';
 import { Team, SettingsPage, AuditPage } from './pages/staff/Admin';
+import { Candidates, TalentPools } from './pages/staff/Candidates';
+import { CalendarPage } from './pages/staff/CalendarPage';
+import { Approvals } from './pages/staff/Approvals';
+import { Onboarding } from './pages/staff/Onboarding';
+import { Tasks } from './pages/staff/Tasks';
+import { Reports } from './pages/staff/Reports';
 import { ReferralPortal } from './pages/employee/ReferralPortal';
 import { MyInterviews, InterviewPage } from './pages/employee/MyInterviews';
 import { MyApplications } from './pages/candidate/MyApplications';
+import { MyDocuments, MyOffers, MyOnboarding, MySchedule } from './pages/candidate/Journey';
+import { Profile } from './pages/Profile';
 
 function Protected({ roles }: { roles?: Role[] }) {
   const { user, loading } = useAuth();
@@ -43,17 +51,24 @@ export function App() {
 
       <Route element={<Protected />}>
         <Route element={<AppShell />}>
+          <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/tasks" element={<Tasks />} />
+          <Route path="/profile" element={<Profile />} />
           <Route element={<Protected roles={HM} />}>
-            <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/requests" element={<Requests />} />
             <Route path="/jobs" element={<Jobs />} />
             <Route path="/jobs/:id" element={<JobManage />} />
+            <Route path="/candidates" element={<Candidates />} />
             <Route path="/pipeline" element={<Pipeline />} />
             <Route path="/pipeline/:id" element={<ApplicationPage />} />
             <Route path="/offers" element={<Offers />} />
+            <Route path="/approvals" element={<Approvals />} />
           </Route>
           <Route element={<Protected roles={HR} />}>
             <Route path="/interviews" element={<InterviewsAdmin />} />
+            <Route path="/onboarding" element={<Onboarding />} />
+            <Route path="/pools" element={<TalentPools />} />
+            <Route path="/reports" element={<Reports />} />
             <Route path="/referral-rewards" element={<ReferralRewards />} />
             <Route path="/team" element={<Team />} />
             <Route path="/settings" element={<SettingsPage />} />
@@ -61,11 +76,20 @@ export function App() {
           </Route>
           <Route element={<Protected roles={STAFF} />}>
             <Route path="/referrals" element={<ReferralPortal />} />
+            <Route path="/openings" element={<ReferralPortal />} />
+            <Route path="/my-referrals" element={<ReferralPortal />} />
+            <Route path="/rewards" element={<ReferralPortal />} />
+            <Route path="/recognition" element={<ReferralPortal />} />
+            <Route path="/calendar" element={<CalendarPage />} />
             <Route path="/my-interviews" element={<MyInterviews />} />
             <Route path="/my-interviews/:id" element={<InterviewPage />} />
           </Route>
           <Route element={<Protected roles={['candidate']} />}>
             <Route path="/my-applications" element={<MyApplications />} />
+            <Route path="/my-schedule" element={<MySchedule />} />
+            <Route path="/my-offers" element={<MyOffers />} />
+            <Route path="/my-onboarding" element={<MyOnboarding />} />
+            <Route path="/my-documents" element={<MyDocuments />} />
           </Route>
         </Route>
       </Route>

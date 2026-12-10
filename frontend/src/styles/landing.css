@@ -6,6 +6,7 @@
   color: #fff;
 }
 .public-nav.dark .brand { color: #fff; }
+.public-nav.dark .brand span { color: var(--sun2); }
 .public-nav.dark .brand b { font-size: 24px; }
 .hero { padding-bottom: 20px; overflow: hidden; }
 .hero-inner { padding: 56px 0 24px; }

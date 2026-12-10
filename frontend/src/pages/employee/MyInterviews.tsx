@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { post, useAct, useGet } from '../../api/client';
 import type { Interview } from '../../api/types';
 import { Badge, Button, Card, Empty, ErrorNote, Field, Loading, PageHeader } from '../../components/ui';
@@ -14,9 +14,11 @@ interface Mine {
 }
 
 export function MyInterviews() {
+  const [params] = useSearchParams();
+  const dueOnly = params.get('due') === '1';
   const { data, isLoading, error } = useGet<{ interviews: Mine[] }>('/interviews/mine');
   const todo = data?.interviews.filter((i) => !i.mySubmitted) ?? [];
-  const done = data?.interviews.filter((i) => i.mySubmitted) ?? [];
+  const done = dueOnly ? [] : (data?.interviews.filter((i) => i.mySubmitted) ?? []);
   const list = (rows: Mine[]) => rows.map((i) => (
     <Link key={i.id} to={`/my-interviews/${i.id}`} className="card job-tile" style={{ color: 'inherit', textDecoration: 'none' }}>
       <div>
@@ -31,7 +33,7 @@ export function MyInterviews() {
   ));
   return (
     <div className="section-gap">
-      <PageHeader title="My interviews" sub="Score independently. Others' feedback stays hidden until you submit your own." />
+      <PageHeader title={dueOnly ? 'Interview feedback' : 'My interviews'} sub="Score independently. Others' feedback stays hidden until you submit your own." />
       {isLoading && <Loading />}
       <ErrorNote error={error} />
       {data?.interviews.length === 0 && <Card><Empty icon="calendar" title="No interviews yet">When HR adds you to an interview panel it will show up here.</Empty></Card>}
