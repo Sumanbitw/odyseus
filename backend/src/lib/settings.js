@@ -4,6 +4,7 @@ export const SETTING_DEFAULTS = {
   referral_retention_days: 90,
   referral_reward_amount: 1000,
   offer_expiry_days: 7,
+  compass_enabled: true,
 };
 
 export async function getSettings(db) {

@@ -267,4 +267,5 @@ export interface Settings {
   referralRetentionDays: number;
   referralRewardAmount: number;
   offerExpiryDays: number;
+  compassEnabled: boolean;
 }

@@ -16,6 +16,7 @@ import { Offers } from './pages/staff/Offers';
 import { ReferralRewards } from './pages/staff/ReferralRewards';
 import { Team, SettingsPage, AuditPage } from './pages/staff/Admin';
 import { Candidates, TalentPools } from './pages/staff/Candidates';
+import { Automations, CompassPage, IntegrationsPage, Templates, WorkforcePlan } from './pages/staff/Workspace';
 import { CalendarPage } from './pages/staff/CalendarPage';
 import { Approvals } from './pages/staff/Approvals';
 import { Onboarding } from './pages/staff/Onboarding';
@@ -63,12 +64,17 @@ export function App() {
             <Route path="/pipeline/:id" element={<ApplicationPage />} />
             <Route path="/offers" element={<Offers />} />
             <Route path="/approvals" element={<Approvals />} />
+            <Route path="/pools" element={<TalentPools />} />
+            <Route path="/compass" element={<CompassPage />} />
           </Route>
           <Route element={<Protected roles={HR} />}>
             <Route path="/interviews" element={<InterviewsAdmin />} />
             <Route path="/onboarding" element={<Onboarding />} />
-            <Route path="/pools" element={<TalentPools />} />
             <Route path="/reports" element={<Reports />} />
+            <Route path="/plan" element={<WorkforcePlan />} />
+            <Route path="/templates" element={<Templates />} />
+            <Route path="/automations" element={<Automations />} />
+            <Route path="/integrations" element={<IntegrationsPage />} />
             <Route path="/referral-rewards" element={<ReferralRewards />} />
             <Route path="/team" element={<Team />} />
             <Route path="/settings" element={<SettingsPage />} />

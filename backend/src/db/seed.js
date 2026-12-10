@@ -1,3 +1,4 @@
+import { pathToFileURL } from 'node:url';
 import bcrypt from 'bcryptjs';
 import { pool, tx } from './pool.js';
 import { migrate } from './migrate.js';
@@ -15,6 +16,7 @@ export async function seed() {
   await migrate();
   const { rows } = await pool.query('SELECT count(*)::int AS n FROM users');
   if (rows[0].n > 0) {
+    await seedWorkspace();
     console.log('Database already has data. Run `npm run db:reset` to start fresh.');
     return false;
   }
@@ -211,10 +213,127 @@ export async function seed() {
 
   console.log('Seeded demo data. All demo users share the password:', DEMO_PASSWORD);
   console.log('  hr@odyssey.test, manager@odyssey.test, manager2@odyssey.test, employee@odyssey.test, employee2@odyssey.test, candidate@odyssey.test');
+  await seedWorkspace();
   return true;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+/** Pools, templates, automations, integrations, plan and message log. Safe to re-run. */
+async function seedWorkspace() {
+  const existing = await pool.query('SELECT count(*)::int AS n FROM talent_pools');
+  if (existing.rows[0].n > 0) return;
+  const hr = (await pool.query(`SELECT id FROM users WHERE lower(email) = 'hr@odyssey.test'`)).rows[0];
+  if (!hr) return;
+
+  const templates = [
+    ['app_ack', 'Application', 'Application received', 'We received your application for {{job_title}}', 'Hi {{candidate_name}},\n\nThank you for applying for the {{job_title}} role at {{company}}. Our team will review your application and get back to you soon.\n\n{{recruiter_name}}'],
+    ['shortlist', 'Application', 'You have been shortlisted', 'Good news about your {{job_title}} application', 'Hi {{candidate_name}},\n\nYou have been shortlisted for {{job_title}} at {{company}}. We will be in touch to arrange an interview.\n\n{{recruiter_name}}'],
+    ['reject', 'Application', 'Application not progressing', 'An update on your {{job_title}} application', 'Hi {{candidate_name}},\n\nThank you for the time you gave us. We will not be taking your application for {{job_title}} further this time.\n\n{{recruiter_name}}'],
+    ['interview_invite', 'Interview', 'Interview invitation', 'Your interview for {{job_title}} on {{interview_date}}', 'Hi {{candidate_name}},\n\nWe would like to invite you to a {{round}} for {{job_title}} on {{interview_date}} ({{duration}}).\n\n{{meeting_details}}\n\nYou will meet: {{interviewers}}\n\n{{recruiter_name}}'],
+    ['offer_release', 'Offer', 'Offer released', 'Your offer from {{company}}', 'Hi {{candidate_name}},\n\nWe are delighted to offer you the {{job_title}} role. Please respond in your candidate portal by {{offer_expiry}}.\n\n{{recruiter_name}}'],
+    ['welcome', 'Joining', 'Welcome and first day', 'Your first day at {{company}}', 'Hi {{candidate_name}},\n\nWelcome to {{company}}. We are excited to have you join as {{job_title}} on {{joining_date}}.\n\n{{recruiter_name}}'],
+    ['ref_ack', 'Referral', 'Referral received', 'Thanks for referring {{candidate_name}}', 'Hi {{employee_name}},\n\nThank you for referring {{candidate_name}} for {{job_title}}. Your reference is {{ref_id}}.'],
+  ];
+  const templateIds = {};
+  for (const [key, group, name, subject, body] of templates) {
+    const { rows } = await pool.query(
+      `INSERT INTO message_templates (key, group_name, name, subject, body) VALUES ($1,$2,$3,$4,$5) RETURNING id`,
+      [key, group, name, subject, body],
+    );
+    templateIds[key] = rows[0].id;
+  }
+
+  const cand = async (email) => (await pool.query('SELECT id, name, email FROM candidates WHERE lower(email) = $1', [email])).rows[0];
+  const ananya = await cand('candidate@odyssey.test');
+  const kabir = await cand('kabir.shah@example.com');
+  if (ananya) {
+    await pool.query(
+      `INSERT INTO outbound_messages (template_id, candidate_id, to_email, to_name, subject, status, correlation, sent_by)
+       VALUES ($1,$2,$3,$4,$5,'delivered',$6,$7)`,
+      [templateIds.app_ack, ananya.id, ananya.email, ananya.name, 'We received your application for Senior Backend Engineer', 'c-1001', hr.id],
+    );
+  }
+  if (kabir) {
+    await pool.query(
+      `INSERT INTO outbound_messages (template_id, candidate_id, to_email, to_name, subject, status, tries, error, correlation, sent_by)
+       VALUES ($1,$2,$3,$4,$5,'failed',3,$6,$7,$8)`,
+      [templateIds.interview_invite, kabir.id, kabir.email, kabir.name, 'Your interview for Senior Backend Engineer', 'Mailbox temporarily unavailable', 'c-1002', hr.id],
+    );
+  }
+
+  const autos = [
+    ['Thank applicants straight away', 'Application received', 'Always', 'Send “Application received” to the candidate', '', true, 18],
+    ['Chase interview feedback', 'Interview completed', 'Feedback not submitted in 24 hours', 'Remind the interviewer', 'After 48 hours tell HR Admin and the manager', true, 11],
+    ['Offer about to expire', 'Offer released', '2 days before expiry with no response', 'Remind the candidate', 'Tell HR Admin on the last day', true, 4],
+    ['Start pre-boarding', 'Offer accepted', 'Always', 'Create the pre-boarding checklist and send the welcome note', '', true, 3],
+    ['Track referral reward', 'Joining verified', 'Candidate came through a referral', 'Start the retention countdown for the reward', 'Tell HR Admin when the reward becomes eligible', true, 2],
+    ['Nudge slow approvals', 'Hiring request submitted', 'No decision in 3 working days', 'Remind the approver', 'After 5 days tell another HR Admin', false, 0],
+  ];
+  for (const [name, trigger, condition, action, escalate, enabled, runs] of autos) {
+    await pool.query(
+      `INSERT INTO automations (name, trigger, condition, action, escalate, enabled, runs, last_run_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7, CASE WHEN $6 THEN now() - interval '1 day' ELSE NULL END)`,
+      [name, trigger, condition, action, escalate, enabled, runs],
+    );
+  }
+
+  const tools = [
+    ['linkedin', 'LinkedIn', 'Job portals', 'needs_attention', 'The connection timed out during the last job post.'],
+    ['naukri', 'Naukri', 'Job portals', 'connected', ''],
+    ['indeed', 'Indeed', 'Job portals', 'available', ''],
+    ['outlook', 'Outlook', 'Email & calendar', 'connected', ''],
+    ['gmail', 'Gmail', 'Email & calendar', 'available', ''],
+    ['teams', 'Microsoft Teams', 'Video meetings', 'connected', ''],
+    ['zoom', 'Zoom', 'Video meetings', 'available', ''],
+    ['meet', 'Google Meet', 'Video meetings', 'connected', ''],
+    ['keka', 'Keka', 'HRMS & payroll', 'available', ''],
+    ['darwinbox', 'Darwinbox', 'HRMS & payroll', 'connected', ''],
+    ['background-check', 'Background check provider', 'Background checks', 'connected', ''],
+    ['entra', 'Microsoft Entra ID', 'Sign-in & messaging', 'connected', ''],
+    ['docusign', 'DocuSign', 'E-signature', 'available', ''],
+  ];
+  for (const [slug, name, category, status, note] of tools) {
+    await pool.query(
+      `INSERT INTO integrations (slug, name, category, status, note, last_sync_at)
+       VALUES ($1,$2,$3,$4,$5, CASE WHEN $4 = 'connected' THEN now() ELSE NULL END)`,
+      [slug, name, category, status, note],
+    );
+  }
+
+  const year = new Date().getFullYear();
+  for (const [department, planned, occupied, budget] of [
+    ['Engineering', 12, 8, 900000],
+    ['Design', 4, 2, 280000],
+    ['Product', 3, 2, 240000],
+    ['People & Culture', 2, 2, 160000],
+  ]) {
+    await pool.query(
+      `INSERT INTO workforce_plan (department, fiscal_year, planned_headcount, occupied, budget, notes)
+       VALUES ($1,$2,$3,$4,$5,$6)`,
+      [department, year, planned, occupied, budget, 'Approved headcount for the year'],
+    );
+  }
+
+  const poolRow = async (name, description) => (await pool.query(
+    `INSERT INTO talent_pools (name, description, owner_id, last_contact_at) VALUES ($1,$2,$3, now() - interval '12 days') RETURNING id`,
+    [name, description, hr.id],
+  )).rows[0];
+  const bench = await poolRow('Engineering bench', 'Engineers to contact when a new role opens');
+  const design = await poolRow('Design and research', 'Designers we would like to work with again');
+  const add = async (poolId, person) => {
+    if (person) await pool.query(
+      'INSERT INTO talent_pool_members (pool_id, candidate_id, added_by) VALUES ($1,$2,$3)',
+      [poolId, person.id, hr.id],
+    );
+  };
+  for (const email of ['kabir.shah@example.com', 'lena.fischer@example.com', 'dev.patel@example.com', 'tara.menon@example.com', 'noor.ahmed@example.com']) {
+    await add(bench.id, await cand(email));
+  }
+  await add(design.id, await cand('isha.sen@example.com'));
+  await add(design.id, await cand('omar.siddiqui@example.com'));
+  console.log('Seeded talent pools, templates, automations, integrations and the workforce plan.');
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   seed()
     .then(() => pool.end())
     .catch((err) => {

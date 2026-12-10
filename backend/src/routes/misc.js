@@ -44,11 +44,13 @@ const settingsSchema = z.object({
   referralRetentionDays: z.number().int().min(0).max(730).optional(),
   referralRewardAmount: z.number().min(0).max(1_000_000).optional(),
   offerExpiryDays: z.number().int().min(1).max(60).optional(),
+  compassEnabled: z.boolean().optional(),
 });
 const SETTING_KEYS = {
   referralRetentionDays: 'referral_retention_days',
   referralRewardAmount: 'referral_reward_amount',
   offerExpiryDays: 'offer_expiry_days',
+  compassEnabled: 'compass_enabled',
 };
 
 settingsRouter.patch('/', validate(settingsSchema), async (req, res) => {

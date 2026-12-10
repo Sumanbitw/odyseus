@@ -20,3 +20,11 @@ export const INTERVIEW_TABS = [
   { to: '/interviews', label: 'Interviews' },
   { to: '/calendar', label: 'Calendar' },
 ];
+
+export const SETTINGS_TABS = [
+  { to: '/settings', label: 'Policies' },
+  { to: '/templates', label: 'Email templates' },
+  { to: '/automations', label: 'Automations' },
+  { to: '/integrations', label: 'Integrations' },
+  { to: '/audit', label: 'Audit log' },
+];

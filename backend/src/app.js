@@ -17,6 +17,9 @@ import { onboardingRouter } from './routes/onboarding.js';
 import { referralsRouter } from './routes/referrals.js';
 import { reportsRouter } from './routes/reports.js';
 import { auditRouter, notificationsRouter, settingsRouter } from './routes/misc.js';
+import {
+  automationsRouter, compassRouter, integrationsRouter, messagesRouter, planRouter, poolsRouter, templatesRouter,
+} from './routes/workspace.js';
 
 export function createApp() {
   const app = express();
@@ -46,6 +49,13 @@ export function createApp() {
   app.use('/api/notifications', notificationsRouter);
   app.use('/api/settings', settingsRouter);
   app.use('/api/audit', auditRouter);
+  app.use('/api/pools', poolsRouter);
+  app.use('/api/templates', templatesRouter);
+  app.use('/api/messages', messagesRouter);
+  app.use('/api/automations', automationsRouter);
+  app.use('/api/integrations', integrationsRouter);
+  app.use('/api/plan', planRouter);
+  app.use('/api/compass', compassRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

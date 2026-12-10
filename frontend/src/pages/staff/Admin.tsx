@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { patch, post, useAct, useGet } from '../../api/client';
 import type { AuditEntry, Role, Settings } from '../../api/types';
 import { useAuth } from '../../auth/AuthContext';
+import { SETTINGS_TABS, ModuleTabs } from '../../components/ModuleTabs';
 import { Avatar, Badge, Button, Card, Empty, ErrorNote, Field, Loading, Modal, PageHeader, Tabs } from '../../components/ui';
 import { ROLE_LABEL, actionLabel, dateTime } from '../../lib/format';
 import { useToast } from '../../components/Toast';
@@ -88,6 +89,7 @@ export function SettingsPage() {
   const save = useAct((b: Partial<Settings>) => patch('/settings', b), () => toast('Settings saved'));
   return (
     <div className="section-gap">
+      <ModuleTabs label="Settings" tabs={SETTINGS_TABS} />
       <PageHeader title="Settings" sub="Policies that apply across every hire." />
       {isLoading && <Loading />}
       {data && (
@@ -95,11 +97,20 @@ export function SettingsPage() {
           <form className="form" onSubmit={(e) => {
             e.preventDefault();
             const f = new FormData(e.currentTarget);
-            save.mutate({ referralRetentionDays: Number(f.get('days')), referralRewardAmount: Number(f.get('amount')), offerExpiryDays: Number(f.get('expiry')) });
+            save.mutate({
+              referralRetentionDays: Number(f.get('days')),
+              referralRewardAmount: Number(f.get('amount')),
+              offerExpiryDays: Number(f.get('expiry')),
+              compassEnabled: f.get('compass') === 'on',
+            });
           }}>
             <Field label="Referral retention period (days)" hint="The countdown starts when the referred hire joins. Default 90."><input name="days" type="number" min={0} max={730} defaultValue={data.settings.referralRetentionDays} required /></Field>
             <Field label="Referral reward amount" hint="Applies to new hires. Existing rewards keep the amount they were created with."><input name="amount" type="number" min={0} defaultValue={data.settings.referralRewardAmount} required /></Field>
             <Field label="Offer validity (days)" hint="Offers expire after this long without a response. Default 7."><input name="expiry" type="number" min={1} max={60} defaultValue={data.settings.offerExpiryDays} required /></Field>
+            <label className="row small" style={{ gap: 8 }}>
+              <input name="compass" type="checkbox" value="on" defaultChecked={data.settings.compassEnabled !== false} style={{ width: 'auto' }} />
+              Ask Compass is available to HR and managers
+            </label>
             <ErrorNote error={save.error} />
             <div><Button type="submit" busy={save.isPending}>Save settings</Button></div>
           </form>
@@ -114,6 +125,7 @@ export function AuditPage() {
   const { data, isLoading, error } = useGet<{ entries: AuditEntry[] }>(`/audit?limit=200${type ? `&entityType=${type}` : ''}`);
   return (
     <div className="section-gap">
+      <ModuleTabs label="Settings" tabs={SETTINGS_TABS} />
       <PageHeader title="Audit log" sub="A full trail of who did what, and when." actions={
         <select style={{ width: 200 }} value={type} onChange={(e) => setType(e.target.value)} aria-label="Filter by record type">
           <option value="">All records</option><option value="hiring_request">Requests</option><option value="job">Jobs</option>
