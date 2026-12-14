@@ -27,7 +27,7 @@ const ROLES: { icon: IconName; title: string; text: string; bg: string; ink: str
 
 const OFFERS: { icon: IconName; title: string; text: string }[] = [
   { icon: 'check', title: "Approved before it's posted", text: 'Every job starts as a request with headcount, salary range and budget.' },
-  { icon: 'inbox', title: 'One pipeline, every source', text: 'Careers site, referrals and sourced résumés in one place.' },
+  { icon: 'inbox', title: 'One pipeline, every source', text: 'Careers site, referrals and sourced resumes in one place.' },
   { icon: 'eyeoff', title: 'Fair, independent feedback', text: 'Scorecards stay hidden until you submit your own.' },
   { icon: 'award', title: 'Offers with two keys', text: 'The manager approves, then HR Admin signs off the budget.' },
   { icon: 'chart', title: 'Answers, not spreadsheets', text: 'Live reports and a full audit trail.' },
@@ -37,7 +37,7 @@ const STEPS: { n: string; who: string; icon: IconName; d: string; t: string[]; s
   { n: 'Request', who: 'Manager', icon: 'file', d: 'Raise a hiring request with role, team, headcount, salary range, budget and target joining date.', t: ['Save as draft, submit when ready', 'Business justification captured', 'HR Admin notified instantly'], s: 'Draft → Pending approval' },
   { n: 'Approve', who: 'HR Admin', icon: 'shield', d: 'Talent and budget approved together, in one place. Send back or reject, always with a reason.', t: ['Full decision history', 'No separate finance tool', 'Requester told the outcome'], s: 'Pending approval → Approved' },
   { n: 'Publish', who: 'HR Admin', icon: 'globe', d: 'Turn the approved request into a job and publish it to your careers site and the employee referral board.', t: ['Public or internal only', 'Pause or close any time', 'Job boards via integrations'], s: 'Draft → Active' },
-  { n: 'Source & screen', who: 'Candidates · Employees · HR', icon: 'inbox', d: 'Applications, referrals and sourced résumés land in one pipeline. Review and shortlist in a click.', t: ['Duplicate profiles flagged', 'Optional assessments', 'Candidates emailed automatically'], s: 'Applied → Screening → Shortlisted' },
+  { n: 'Source & screen', who: 'Candidates · Employees · HR', icon: 'inbox', d: 'Applications, referrals and sourced resumes land in one pipeline. Review and shortlist in a click.', t: ['Duplicate profiles flagged', 'Optional assessments', 'Candidates emailed automatically'], s: 'Applied → Screening → Shortlisted' },
   { n: 'Interview', who: 'HR Admin · Interview panel', icon: 'video', d: 'Book rounds on Google Meet, Zoom or in person. Every interviewer scores independently.', t: ['Invite previewed before sending', 'Feedback hidden until you submit', 'Reminders sent automatically'], s: 'Shortlisted → Interview' },
   { n: 'Select & offer', who: 'Manager → HR Admin', icon: 'award', d: 'Select once all feedback is in. The offer needs the manager and HR Admin to approve; the candidate accepts online.', t: ['Exceptions need a recorded reason', 'Two-step offer approval', 'Offer expires after 7 days by default'], s: 'Selected → Offered → Accepted' },
   { n: 'Join', who: 'HR Admin · Candidate', icon: 'flag', d: 'Collect documents, run checks, arrange laptop and accounts. Confirm joining and the vacancy fills itself.', t: ['Pre-boarding checklist', 'Background verification tracked', 'Job closes when every seat is filled'], s: 'Pre-boarding → Joined' },
