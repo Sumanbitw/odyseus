@@ -11,6 +11,7 @@ import { usersRouter } from './routes/users.js';
 import { requestsRouter } from './routes/requests.js';
 import { jobsRouter } from './routes/jobs.js';
 import { applicationsRouter } from './routes/applications.js';
+import { resumesRouter } from './routes/resumes.js';
 import { interviewsRouter } from './routes/interviews.js';
 import { offersRouter } from './routes/offers.js';
 import { onboardingRouter } from './routes/onboarding.js';
@@ -26,7 +27,7 @@ export function createApp() {
   app.disable('x-powered-by');
   if (config.isProd) app.set('trust proxy', 1); // correct client IPs behind a load balancer
   app.use(helmet());
-  app.use(cors({ origin: config.corsOrigin, credentials: false }));
+  app.use(cors({ origin: config.corsOrigin, credentials: false, exposedHeaders: ['Content-Disposition'] }));
   app.use(express.json({ limit: '1mb' }));
   if (process.env.NODE_ENV !== 'test') app.use(morgan('dev'));
   app.use(camelizeResponses);
@@ -44,6 +45,7 @@ export function createApp() {
   app.use('/api/requests', requestsRouter);
   app.use('/api/jobs', jobsRouter);
   app.use('/api/applications', applicationsRouter);
+  app.use('/api/resumes', resumesRouter);
   app.use('/api/interviews', interviewsRouter);
   app.use('/api/offers', offersRouter);
   app.use('/api/onboarding', onboardingRouter);
