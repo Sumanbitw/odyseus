@@ -2,6 +2,7 @@ import { pathToFileURL } from 'node:url';
 import bcrypt from 'bcryptjs';
 import { pool, tx } from './pool.js';
 import { migrate } from './migrate.js';
+import { backfillDemoResumes } from './demoResumes.js';
 
 export const DEMO_PASSWORD = 'Odyssey123!';
 const day = 86400 * 1000;
@@ -17,6 +18,7 @@ export async function seed() {
   const { rows } = await pool.query('SELECT count(*)::int AS n FROM users');
   if (rows[0].n > 0) {
     await seedWorkspace();
+    await backfillDemoResumes(pool);
     console.log('Database already has data. Run `npm run db:reset` to start fresh.');
     return false;
   }
@@ -214,6 +216,7 @@ export async function seed() {
   console.log('Seeded demo data. All demo users share the password:', DEMO_PASSWORD);
   console.log('  hr@odyssey.test, manager@odyssey.test, manager2@odyssey.test, employee@odyssey.test, employee2@odyssey.test, candidate@odyssey.test');
   await seedWorkspace();
+  await backfillDemoResumes(pool);
   return true;
 }
 
