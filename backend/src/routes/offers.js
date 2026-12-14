@@ -78,7 +78,7 @@ offersRouter.post('/', requireRole('hr_admin', 'manager'), validate(createSchema
       `INSERT INTO offers (application_id, salary, currency, joining_date, exception_reason, status,
                            manager_approved_by, manager_approved_at, created_by)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
-      [ctx.id, b.salary, b.currency ?? ctx.request_currency ?? 'USD', b.joiningDate ?? null,
+      [ctx.id, b.salary, b.currency ?? ctx.request_currency ?? 'INR', b.joiningDate ?? null,
         outOfRange ? b.exceptionReason : null, managerKey ? 'pending_hr' : 'pending_manager',
         managerKey ? req.user.id : null, managerKey ? new Date() : null, req.user.id],
     );

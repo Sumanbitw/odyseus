@@ -105,7 +105,7 @@ export function SettingsPage() {
             });
           }}>
             <Field label="Referral retention period (days)" hint="The countdown starts when the referred hire joins. Default 90."><input name="days" type="number" min={0} max={730} defaultValue={data.settings.referralRetentionDays} required /></Field>
-            <Field label="Referral reward amount" hint="Applies to new hires. Existing rewards keep the amount they were created with."><input name="amount" type="number" min={0} defaultValue={data.settings.referralRewardAmount} required /></Field>
+            <Field label="Referral reward amount (₹)" hint="Indian rupees. Applies to new hires. Existing rewards keep the amount they were created with."><input name="amount" type="number" min={0} defaultValue={data.settings.referralRewardAmount} required /></Field>
             <Field label="Offer validity (days)" hint="Offers expire after this long without a response. Default 7."><input name="expiry" type="number" min={1} max={60} defaultValue={data.settings.offerExpiryDays} required /></Field>
             <label className="row small" style={{ gap: 8 }}>
               <input name="compass" type="checkbox" value="on" defaultChecked={data.settings.compassEnabled !== false} style={{ width: 'auto' }} />

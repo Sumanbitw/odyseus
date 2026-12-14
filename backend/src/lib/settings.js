@@ -2,7 +2,7 @@ import { query } from '../db/pool.js';
 
 export const SETTING_DEFAULTS = {
   referral_retention_days: 90,
-  referral_reward_amount: 1000,
+  referral_reward_amount: 83000,
   offer_expiry_days: 7,
   compass_enabled: true,
 };

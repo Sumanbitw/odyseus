@@ -53,7 +53,7 @@ export function ReferralPortal() {
             </div>
           </div>
           <div className="section-gap">
-            <div className="grid" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
+            <div className="stat-pair">
               <Stat label="Referrals" value={s.stats.referrals} icon="send" tone="lav" />
               <Stat label="Hired" value={s.stats.hires} icon="check" tone="mint" />
               <Stat label="Rewards paid" value={money(s.stats.rewardsPaid)} icon="wallet" tone="butter" />

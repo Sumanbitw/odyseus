@@ -40,7 +40,7 @@ CREATE TABLE hiring_requests (
   headcount        int NOT NULL DEFAULT 1 CHECK (headcount > 0),
   salary_min       numeric(12, 2),
   salary_max       numeric(12, 2),
-  currency         text NOT NULL DEFAULT 'USD',
+  currency         text NOT NULL DEFAULT 'INR',
   budget           numeric(14, 2),
   target_join_date date,
   justification    text,
@@ -139,7 +139,7 @@ CREATE TABLE offers (
   id                  uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   application_id      uuid NOT NULL REFERENCES applications (id) ON DELETE CASCADE,
   salary              numeric(12, 2) NOT NULL CHECK (salary > 0),
-  currency            text NOT NULL DEFAULT 'USD',
+  currency            text NOT NULL DEFAULT 'INR',
   joining_date        date,
   status              text NOT NULL DEFAULT 'pending_manager' CHECK (status IN (
                         'pending_manager', 'pending_hr', 'sent', 'accepted', 'declined',
@@ -236,5 +236,5 @@ CREATE INDEX audit_entity_idx ON audit_log (entity_type, entity_id, created_at D
 
 INSERT INTO settings (key, value) VALUES
   ('referral_retention_days', '90'),
-  ('referral_reward_amount', '1000'),
+  ('referral_reward_amount', '83000'),
   ('offer_expiry_days', '7');

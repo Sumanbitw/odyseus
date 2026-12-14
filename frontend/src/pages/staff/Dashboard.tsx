@@ -120,7 +120,7 @@ function HrDashboard() {
           <h3 className="card-title">Where applications come from</h3>
           <div className="funnel" style={{ marginTop: 14 }}>
             {data.sources.map((s) => (
-              <div className="funnel-row" key={s.source} style={{ gridTemplateColumns: '110px minmax(0,1fr) 36px' }}>
+              <div className="funnel-row" key={s.source}>
                 <span>{SOURCE_LABEL[s.source] ?? s.source}</span>
                 <div className="bar-track"><div className="bar-fill lav" style={{ width: `${(s.applications / Math.max(1, ...data.sources.map((x) => x.applications))) * 100}%` }} /></div>
                 <b className="right">{s.applications}</b>

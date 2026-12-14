@@ -61,7 +61,7 @@ requestsRouter.post('/', validate(createSchema), async (req, res) => {
     `INSERT INTO hiring_requests
        (title, department, team, headcount, salary_min, salary_max, currency, budget, target_join_date, justification, requester_id)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`,
-    [b.title, b.department, b.team ?? null, b.headcount ?? 1, b.salaryMin ?? null, b.salaryMax ?? null, b.currency ?? 'USD',
+    [b.title, b.department, b.team ?? null, b.headcount ?? 1, b.salaryMin ?? null, b.salaryMax ?? null, b.currency ?? 'INR',
       b.budget ?? null, b.targetJoinDate ?? null, b.justification ?? null, req.user.id],
   );
   await audit(null, req.user, 'request.created', 'hiring_request', rows[0].id, { title: b.title });

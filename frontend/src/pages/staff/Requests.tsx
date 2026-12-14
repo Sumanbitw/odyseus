@@ -87,7 +87,7 @@ function RequestForm({ initial, onClose }: { initial: HiringRequest | null; onCl
           save.mutate({
             title: String(f.get('title')), department: String(f.get('department')), team: String(f.get('team') || '') || null,
             headcount: Number(f.get('headcount')), salaryMin: num(f.get('salaryMin')), salaryMax: num(f.get('salaryMax')),
-            currency: String(f.get('currency') || 'USD'), budget: num(f.get('budget')),
+            currency: String(f.get('currency') || 'INR'), budget: num(f.get('budget')),
             targetJoinDate: String(f.get('targetJoinDate') || '') || null, justification: String(f.get('justification') || '') || null,
           });
         }}
@@ -101,10 +101,16 @@ function RequestForm({ initial, onClose }: { initial: HiringRequest | null; onCl
           <Field label="Headcount"><input name="headcount" type="number" min={1} defaultValue={initial?.headcount ?? 1} required /></Field>
           <Field label="Salary min"><input name="salaryMin" type="number" min={0} defaultValue={initial?.salaryMin ?? ''} /></Field>
           <Field label="Salary max"><input name="salaryMax" type="number" min={0} defaultValue={initial?.salaryMax ?? ''} /></Field>
-          <Field label="Currency"><input name="currency" maxLength={3} defaultValue={initial?.currency ?? 'USD'} /></Field>
+          <Field label="Currency">
+            <select name="currency" defaultValue={initial?.currency ?? 'INR'}>
+              {['INR', 'USD', 'EUR', 'GBP', 'AED', 'SGD', 'AUD', 'CAD']
+                .concat(initial?.currency && !['INR', 'USD', 'EUR', 'GBP', 'AED', 'SGD', 'AUD', 'CAD'].includes(initial.currency) ? [initial.currency] : [])
+                .map((c) => <option key={c} value={c}>{c === 'INR' ? 'INR (₹)' : c}</option>)}
+            </select>
+          </Field>
         </div>
         <div className="form-row">
-          <Field label="Total budget" hint="Required to submit"><input name="budget" type="number" min={0} defaultValue={initial?.budget ?? ''} /></Field>
+          <Field label="Total budget" hint="Required to submit. Defaults to Indian rupees."><input name="budget" type="number" min={0} defaultValue={initial?.budget ?? ''} /></Field>
           <Field label="Target joining date"><input name="targetJoinDate" type="date" defaultValue={initial?.targetJoinDate ?? ''} /></Field>
         </div>
         <Field label="Business justification" hint="Why now? Required to submit.">
