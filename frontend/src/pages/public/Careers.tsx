@@ -3,7 +3,8 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { PublicNav } from '../../components/PublicNav';
 import { Icon } from '../../components/Icon';
 import { Button, Card, Empty, ErrorNote, Field, Loading, Badge } from '../../components/ui';
-import { post, useAct, useGet } from '../../api/client';
+import { post, useAct, useGet, type ExtractedResume } from '../../api/client';
+import { ResumePicker } from '../../components/ResumeFile';
 import type { Job } from '../../api/types';
 import { useAuth } from '../../auth/AuthContext';
 import { EMPLOYMENT_LABEL, dateOnly } from '../../lib/format';
@@ -55,9 +56,10 @@ export function JobPublic() {
   const toast = useToast();
   const { user } = useAuth();
   const { data, isLoading, error } = useGet<{ job: Job }>(`/jobs/${id}`);
+  const [resumeFileId, setResumeFileId] = useState<string | undefined>();
+  const [extracted, setExtracted] = useState<ExtractedResume | null>(null);
   const apply = useAct(
-    (b: { coverNote: string; resumeUrl: string; phone: string }) =>
-      post(`/jobs/${id}/apply`, { coverNote: b.coverNote || undefined, resumeUrl: b.resumeUrl || undefined, phone: b.phone || undefined }),
+    (b: { coverNote?: string; resumeFileId?: string }) => post(`/jobs/${id}/apply`, b),
     () => { toast('Application sent. Follow it under My applications.'); nav('/my-applications'); },
   );
   const job = data?.job;
@@ -100,21 +102,58 @@ export function JobPublic() {
                   className="form" style={{ marginTop: 14 }}
                   onSubmit={(e) => {
                     e.preventDefault();
+                    if (!resumeFileId) return;
                     const f = new FormData(e.currentTarget);
-                    apply.mutate({ coverNote: String(f.get('coverNote')), resumeUrl: String(f.get('resumeUrl')), phone: String(f.get('phone')) });
+                    apply.mutate({
+                      coverNote: String(f.get('coverNote') || '') || undefined,
+                      resumeFileId,
+                    });
                   }}
                 >
-                  <Field label="Phone"><input name="phone" placeholder="+91 …" /></Field>
-                  <Field label="Résumé link" hint="A link to your résumé or portfolio"><input name="resumeUrl" type="url" placeholder="https://" /></Field>
-                  <Field label="Why this role?"><textarea name="coverNote" rows={4} /></Field>
+                  <ResumePicker
+                    hint="PDF or Word. Your name, phone, LinkedIn, role, location, pay and notice period are filled from this file."
+                    onParsed={(fileId, parsed) => {
+                      setResumeFileId(fileId);
+                      setExtracted(parsed);
+                    }}
+                  />
+                  {extracted && <ResumePreview extracted={extracted} />}
+                  <Field label="Why this role?" hint="Optional"><textarea name="coverNote" rows={4} /></Field>
                   <ErrorNote error={apply.error} />
-                  <Button type="submit" busy={apply.isPending} icon="send">Submit application</Button>
+                  <Button type="submit" busy={apply.isPending} disabled={!resumeFileId} icon="send">Submit application</Button>
                 </form>
               )}
             </Card>
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+const PREVIEW: { key: keyof ExtractedResume; label: string }[] = [
+  { key: 'name', label: 'Name' },
+  { key: 'phone', label: 'Phone' },
+  { key: 'linkedinUrl', label: 'LinkedIn' },
+  { key: 'headline', label: 'Role' },
+  { key: 'currentLocation', label: 'Location' },
+  { key: 'noticePeriod', label: 'Notice period' },
+  { key: 'currentCtc', label: 'Current CTC' },
+  { key: 'expectedCtc', label: 'Expected CTC' },
+];
+
+function ResumePreview({ extracted }: { extracted: ExtractedResume }) {
+  const found = PREVIEW.filter((row) => extracted[row.key]);
+  const missing = PREVIEW.filter((row) => !extracted[row.key]).map((row) => row.label);
+  return (
+    <div className="resume-preview">
+      <p className="field-hint">Filled from your resume. Submit to save them.</p>
+      <div className="profile-facts">
+        {found.map((row) => (
+          <div key={row.key}><span className="k">{row.label}</span><span className="v">{extracted[row.key]}</span></div>
+        ))}
+      </div>
+      {missing.length > 0 && <p className="field-hint">Not in this resume: {missing.join(', ')}.</p>}
     </div>
   );
 }

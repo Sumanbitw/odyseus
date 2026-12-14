@@ -103,7 +103,6 @@ export function Register() {
           <div><h1>Create your account</h1><p className="muted" style={{ marginTop: 6 }}>For candidates. Employees get their access from HR.</p></div>
           <Field label="Full name"><input name="name" required minLength={2} autoFocus /></Field>
           <Field label="Email"><input name="email" type="email" required autoComplete="username" /></Field>
-          <Field label="Phone (optional)"><input name="phone" /></Field>
           <Field label="Password" hint="At least 8 characters"><input name="password" type="password" required minLength={8} autoComplete="new-password" /></Field>
           <ErrorNote error={error} />
           <Button type="submit" busy={busy}>Create account</Button>
