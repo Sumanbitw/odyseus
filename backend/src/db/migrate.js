@@ -65,7 +65,8 @@ export async function migrate({ reset = false } = {}) {
   `);
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+const entry = process.argv[1];
+if (entry && import.meta.url === pathToFileURL(entry).href) {
   migrate({ reset: process.argv.includes('--reset') })
     .then(() => pool.end())
     .catch((err) => {

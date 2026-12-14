@@ -333,7 +333,8 @@ async function seedWorkspace() {
   console.log('Seeded talent pools, templates, automations, integrations and the workforce plan.');
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+const entry = process.argv[1];
+if (entry && import.meta.url === pathToFileURL(entry).href) {
   seed()
     .then(() => pool.end())
     .catch((err) => {
