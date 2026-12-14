@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { post, useAct, useGet } from '../../api/client';
+import { OpenResume, localResumeName } from '../../components/ResumeFile';
 import type { Interview } from '../../api/types';
 import { Badge, Button, Card, Empty, ErrorNote, Field, Loading, PageHeader } from '../../components/ui';
 import { Icon } from '../../components/Icon';
@@ -46,7 +47,7 @@ export function MyInterviews() {
 export function InterviewPage() {
   const { id } = useParams();
   const toast = useToast();
-  const { data, isLoading, error } = useGet<{ interview: Interview; candidate: { name: string; email: string; headline: string | null; resumeUrl: string | null }; jobTitle: string }>(`/interviews/${id}`);
+  const { data, isLoading, error } = useGet<{ interview: Interview; candidate: { name: string; email: string; headline: string | null; resumeUrl: string | null; resumeFileId: string | null }; jobTitle: string }>(`/interviews/${id}`);
   const [rating, setRating] = useState(0);
   const [rec, setRec] = useState('');
   const submit = useAct(
@@ -78,7 +79,7 @@ export function InterviewPage() {
               <h3 className="card-title" style={{ marginBottom: 12 }}>The candidate</h3>
               <dl className="kv">
                 <dt>Headline</dt><dd>{c.headline ?? '–'}</dd>
-                <dt>Résumé</dt><dd>{c.resumeUrl ? <a href={c.resumeUrl} target="_blank" rel="noreferrer">Open résumé</a> : '–'}</dd>
+                <dt>Resume</dt><dd><OpenResume resumeFileId={c.resumeFileId} resumeUrl={c.resumeUrl} />{!c.resumeFileId && localResumeName(c.resumeUrl)}</dd>
               </dl>
               <p className="small muted" style={{ marginTop: 12 }}>Salary and other interviewers' notes are not shown here.</p>
             </Card>

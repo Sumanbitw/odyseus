@@ -3,6 +3,8 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { api, useAct, useGet } from '../../api/client';
 import type { Job, MyReferral, ReferralSummary } from '../../api/types';
 import { Avatar, Badge, Button, Card, Empty, ErrorNote, Field, Loading, Modal, PageHeader, Tabs } from '../../components/ui';
+import { ResumePicker } from '../../components/ResumeFile';
+import { EMPTY_PROFILE, ProfileFields, fillDraft, type ProfileDraft } from '../../components/CandidateFields';
 import { Icon, type IconName } from '../../components/Icon';
 import { EMPLOYMENT_LABEL, POINT_EVENT_LABEL, REWARD_LABEL, REWARD_TONE, STAGE_LABEL, STAGE_TONE, dateOnly, money, timeAgo } from '../../lib/format';
 import { useToast } from '../../components/Toast';
@@ -177,6 +179,9 @@ export function ReferralPortal() {
 function ReferModal({ job, onClose }: { job: Job; onClose: () => void }) {
   const toast = useToast();
   const [dup, setDup] = useState(false);
+  const [draft, setDraft] = useState<ProfileDraft>(EMPTY_PROFILE);
+  const [resumeFileId, setResumeFileId] = useState<string | undefined>();
+  const [note, setNote] = useState('');
   const refer = useAct(
     (b: Record<string, unknown>) => api<{ duplicate: boolean }>('/referrals', { method: 'POST', body: b }),
     (r) => { if (r.duplicate) setDup(true); else { toast('Referral sent. You earned 10 points.'); onClose(); } },
@@ -192,21 +197,15 @@ function ReferModal({ job, onClose }: { job: Job; onClose: () => void }) {
     );
   }
   return (
-    <Modal title={`Refer someone for ${job.title}`} onClose={onClose}>
+    <Modal title={`Refer someone for ${job.title}`} onClose={onClose} wide>
       <form className="form" onSubmit={(e) => {
         e.preventDefault();
         const f = new FormData(e.currentTarget);
-        refer.mutate({
-          jobId: job.id, name: String(f.get('name')), email: String(f.get('email')), phone: String(f.get('phone')) || undefined,
-          resumeUrl: String(f.get('resumeUrl')) || undefined, note: String(f.get('note')) || undefined,
-        });
+        refer.mutate({ jobId: job.id, ...draft, resumeFileId, note: String(f.get('note') || '') || undefined });
       }}>
-        <Field label="Their name"><input name="name" required autoFocus /></Field>
-        <Field label="Their email"><input name="email" type="email" required /></Field>
-        <div className="form-row">
-          <Field label="Phone (optional)"><input name="phone" /></Field>
-          <Field label="Résumé link (optional)"><input name="resumeUrl" type="url" placeholder="https://" /></Field>
-        </div>
+        <ResumePicker onParsed={(id, extracted) => { setResumeFileId(id); setDraft((d) => fillDraft(d, extracted)); setNote('Filled from the resume. Correct anything that looks wrong.'); }} />
+        {note && <p className="small muted">{note}</p>}
+        <ProfileFields draft={draft} onChange={(key, value) => setDraft({ ...draft, [key]: value })} />
         <Field label="Why would they be great?"><textarea name="note" rows={3} /></Field>
         <ErrorNote error={refer.error} />
         <div className="modal-actions"><Button type="button" variant="ghost" onClick={onClose}>Cancel</Button><Button type="submit" icon="send" busy={refer.isPending}>Send referral</Button></div>
