@@ -29,7 +29,9 @@ export async function sendInterviewReminders() {
 export function startScheduler(intervalMs = 5 * 60 * 1000) {
   const tick = async () => {
     try {
-      await Promise.all([promoteRetention(), expireOffers(), sendInterviewReminders()]);
+      await promoteRetention();
+      await expireOffers();
+      await sendInterviewReminders();
     } catch (err) {
       console.error('[scheduler]', err.message);
     }

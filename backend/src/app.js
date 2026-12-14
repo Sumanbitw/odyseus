@@ -3,7 +3,7 @@ import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
 import { config } from './config.js';
-import { pool } from './db/pool.js';
+import { attachDbUser, query } from './db/pool.js';
 import { camelizeResponses } from './lib/camelize.js';
 import { errorHandler, notFoundHandler } from './middleware/error.js';
 import { authRouter } from './routes/auth.js';
@@ -30,9 +30,10 @@ export function createApp() {
   app.use(express.json({ limit: '1mb' }));
   if (process.env.NODE_ENV !== 'test') app.use(morgan('dev'));
   app.use(camelizeResponses);
+  app.use(attachDbUser);
 
   const health = async (_req, res) => {
-    await pool.query('SELECT 1');
+    await query('SELECT 1');
     res.json({ status: 'ok', service: 'odyssey-api' });
   };
   app.get('/api', health);
