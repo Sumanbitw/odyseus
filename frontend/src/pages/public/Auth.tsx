@@ -59,16 +59,14 @@ export function Login() {
           <Field label="Password"><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" /></Field>
           <ErrorNote error={error} />
           <Button type="submit" busy={busy}>Sign in</Button>
-          {import.meta.env.DEV && (
-            <div className="demo-box">
-              <b>Demo accounts · password Odyssey123!</b>
-              <div className="demo-chips">
-                {DEMO.map(([label, mail]) => (
-                  <button type="button" key={mail} onClick={() => { setEmail(mail); setPassword('Odyssey123!'); }}>{label}</button>
-                ))}
-              </div>
+          <div className="demo-box">
+            <b>Demo accounts · password Odyssey123!</b>
+            <div className="demo-chips">
+              {DEMO.map(([label, mail]) => (
+                <button type="button" key={mail} onClick={() => { setEmail(mail); setPassword('Odyssey123!'); }}>{label}</button>
+              ))}
             </div>
-          )}
+          </div>
           <p className="muted small">New candidate? <Link to="/register">Create an account</Link></p>
         </form>
       </div>
