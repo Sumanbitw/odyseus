@@ -1,7 +1,12 @@
 import type { OfferStatus, RequestStatus, RewardStatus, Stage } from '../api/types';
 
-export const money = (n: number | null | undefined, currency = 'USD') =>
-  n == null ? '–' : new Intl.NumberFormat('en-US', { style: 'currency', currency, maximumFractionDigits: 0 }).format(n);
+export const money = (n: number | null | undefined, currency = 'INR') => {
+  if (n == null) return '–';
+  const code = currency || 'INR';
+  return new Intl.NumberFormat(code === 'INR' ? 'en-IN' : 'en', {
+    style: 'currency', currency: code, maximumFractionDigits: 0,
+  }).format(n);
+};
 
 export const dateOnly = (s: string | null | undefined) =>
   s ? new Date(s.length === 10 ? `${s}T00:00:00` : s).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '–';

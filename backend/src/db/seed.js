@@ -60,29 +60,29 @@ export async function seed() {
       one(
         `INSERT INTO hiring_requests (title, department, team, headcount, salary_min, salary_max, currency, budget,
            target_join_date, justification, status, requester_id, decided_by, decided_at, decision_reason, created_at)
-         VALUES ($1,$2,$3,$4,$5,$6,'USD',$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING *`,
+         VALUES ($1,$2,$3,$4,$5,$6,'INR',$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING *`,
         [r.title, r.department, r.team, r.headcount, r.min, r.max, r.budget, r.join, r.why, status, r.by.id,
           extra.decided ? hr.id : null, extra.decided ? ago(extra.days ?? 10) : null, extra.reason ?? null, ago(extra.created ?? 14)],
       );
 
     const rBackend = await request(
-      { title: 'Senior Backend Engineer', department: 'Engineering', team: 'Platform', headcount: 2, min: 130000,
-        max: 170000, budget: 340000, join: '2027-02-01', why: 'Platform roadmap needs two more senior engineers for the Q1 scale-up.', by: mgr },
+      { title: 'Senior Backend Engineer', department: 'Engineering', team: 'Platform', headcount: 2, min: 10790000,
+        max: 14110000, budget: 28220000, join: '2027-02-01', why: 'Platform roadmap needs two more senior engineers for the Q1 scale-up.', by: mgr },
       'approved', { decided: true, days: 12, created: 14 },
     );
     const rDesign = await request(
-      { title: 'Product Designer', department: 'Design', team: 'Growth', headcount: 2, min: 90000, max: 120000,
-        budget: 240000, join: '2027-01-15', why: 'Growth squad has no dedicated designer.', by: mgr2 },
+      { title: 'Product Designer', department: 'Design', team: 'Growth', headcount: 2, min: 7470000, max: 9960000,
+        budget: 19920000, join: '2027-01-15', why: 'Growth squad has no dedicated designer.', by: mgr2 },
       'approved', { decided: true, days: 20, created: 25 },
     );
     const rEm = await request(
-      { title: 'Engineering Manager (Internal)', department: 'Engineering', team: 'Payments', headcount: 1, min: 160000,
-        max: 200000, budget: 200000, join: '2027-03-01', why: 'Open to internal moves first.', by: mgr },
+      { title: 'Engineering Manager (Internal)', department: 'Engineering', team: 'Payments', headcount: 1, min: 13280000,
+        max: 16600000, budget: 16600000, join: '2027-03-01', why: 'Open to internal moves first.', by: mgr },
       'approved', { decided: true, days: 5, created: 8 },
     );
     await request(
-      { title: 'Data Analyst', department: 'Product', team: 'Insights', headcount: 1, min: 70000, max: 95000,
-        budget: 95000, join: '2027-03-15', why: 'Self-serve reporting is bottlenecked on one analyst.', by: mgr2 },
+      { title: 'Data Analyst', department: 'Product', team: 'Insights', headcount: 1, min: 5810000, max: 7885000,
+        budget: 7885000, join: '2027-03-15', why: 'Self-serve reporting is bottlenecked on one analyst.', by: mgr2 },
       'pending_approval', { created: 2 },
     );
     await request(
@@ -93,8 +93,8 @@ export async function seed() {
     await db.query(
       `UPDATE hiring_requests SET decision_reason = 'Please attach the split between salary and bonus.', status = 'sent_back',
               decided_by = $2, decided_at = now() WHERE id = $1`,
-      [(await request({ title: 'Support Engineer', department: 'Engineering', team: 'Support', headcount: 1, min: 60000, max: 80000,
-        budget: 80000, join: '2027-02-20', why: 'Ticket volume has doubled.', by: mgr }, 'draft', { created: 4 })).id, hr.id],
+      [(await request({ title: 'Support Engineer', department: 'Engineering', team: 'Support', headcount: 1, min: 4980000, max: 6640000,
+        budget: 6640000, join: '2027-02-20', why: 'Ticket volume has doubled.', by: mgr }, 'draft', { created: 4 })).id, hr.id],
     );
 
     for (const r of [rBackend, rDesign, rEm]) {
@@ -172,7 +172,7 @@ export async function seed() {
     await db.query(
       `INSERT INTO offers (application_id, salary, currency, joining_date, status, manager_approved_by, manager_approved_at,
          hr_approved_by, hr_approved_at, sent_at, expires_at, created_by)
-       VALUES ($1,165000,'USD','2027-02-01','sent',$2,$3,$4,$3,$3,$5,$4)`,
+       VALUES ($1,13695000,'INR','2027-02-01','sent',$2,$3,$4,$3,$3,$5,$4)`,
       [aTara.id, mgr.id, ago(1), hr.id, ahead(6)],
     );
 
@@ -194,7 +194,7 @@ export async function seed() {
     await points(emp, rfTara, 'shortlisted', 25, ago(12));
     await points(emp, rfTara, 'interviewed', 40, ago(9));
     const rfIsha = await referral(jDesign, emp2, cIsha, aIsha, {
-      amount: 1000, status: 'eligible', ends: ago(1),
+      amount: 83000, status: 'eligible', ends: ago(1),
     });
     for (const [e, p, d] of [['accepted', 10, 70], ['shortlisted', 25, 66], ['interviewed', 40, 62], ['hired', 200, 60], ['stayed_on', 150, 1]]) {
       await points(emp2, rfIsha, e, p, ago(d));
@@ -301,10 +301,10 @@ async function seedWorkspace() {
 
   const year = new Date().getFullYear();
   for (const [department, planned, occupied, budget] of [
-    ['Engineering', 12, 8, 900000],
-    ['Design', 4, 2, 280000],
-    ['Product', 3, 2, 240000],
-    ['People & Culture', 2, 2, 160000],
+    ['Engineering', 12, 8, 74700000],
+    ['Design', 4, 2, 23240000],
+    ['Product', 3, 2, 19920000],
+    ['People & Culture', 2, 2, 13280000],
   ]) {
     await pool.query(
       `INSERT INTO workforce_plan (department, fiscal_year, planned_headcount, occupied, budget, notes)

@@ -402,13 +402,13 @@ function OfferModal({ a, onClose, isManager }: { a: ApplicationDetail; onClose: 
           e.preventDefault();
           const f = new FormData(e.currentTarget);
           create.mutate({
-            applicationId: a.id, salary: Number(salary), currency: range?.currency, joiningDate: String(f.get('joiningDate') || '') || undefined,
+            applicationId: a.id, salary: Number(salary), currency: range?.currency || 'INR', joiningDate: String(f.get('joiningDate') || '') || undefined,
             exceptionReason: over ? String(f.get('exceptionReason')) : undefined,
           });
         }}
       >
         {range?.max != null && <p className="small muted">Approved range: {money(range.min, range.currency)} – {money(range.max, range.currency)}</p>}
-        <Field label="Annual salary"><input type="number" min={1} value={salary} onChange={(e) => setSalary(e.target.value === '' ? '' : Number(e.target.value))} required /></Field>
+        <Field label="Annual salary" hint={`Currency: ${range?.currency || 'INR'}`}><input type="number" min={1} value={salary} onChange={(e) => setSalary(e.target.value === '' ? '' : Number(e.target.value))} required /></Field>
         <Field label="Joining date"><input name="joiningDate" type="date" /></Field>
         {over && (
           <Field label="This is above the approved range. Why?"><textarea name="exceptionReason" rows={3} required minLength={3} /></Field>

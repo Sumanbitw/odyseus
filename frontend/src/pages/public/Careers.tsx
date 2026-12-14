@@ -72,7 +72,7 @@ export function JobPublic() {
         {job && (
           <div className="job-detail">
             <Card className="card-pad">
-              <h1 style={{ fontSize: 34, fontWeight: 800, letterSpacing: '-0.03em' }}>{job.title}</h1>
+              <h1 className="job-title">{job.title}</h1>
               <div className="meta" style={{ marginTop: 12 }}>
                 {job.department && <span><Icon name="briefcase" size={16} />{job.department}</span>}
                 {job.location && <span><Icon name="pin" size={16} />{job.location}</span>}

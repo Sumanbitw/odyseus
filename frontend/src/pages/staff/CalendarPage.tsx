@@ -61,6 +61,7 @@ export function CalendarPage() {
       />
       <ErrorNote error={ints.error} />
       <h2 style={{ fontSize: 18, marginBottom: 12 }}>{title}</h2>
+      <div className="cal-scroll">
       <div className="cal" style={{ marginBottom: 6 }}>
         {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => <div key={d} className="cal-dow">{d}</div>)}
       </div>
@@ -75,6 +76,7 @@ export function CalendarPage() {
             </div>
           );
         })}
+      </div>
       </div>
     </div>
   );

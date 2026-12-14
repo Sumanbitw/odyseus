@@ -267,7 +267,7 @@ export function WorkforcePlan() {
           }}>
             <Field label="Planned headcount"><input name="planned" type="number" min={0} defaultValue={edit.plannedHeadcount} required /></Field>
             <Field label="Occupied"><input name="occupied" type="number" min={0} defaultValue={edit.occupied} required /></Field>
-            <Field label="Budget"><input name="budget" type="number" min={0} defaultValue={edit.budget} required /></Field>
+            <Field label="Budget (₹)" hint="Indian rupees"><input name="budget" type="number" min={0} defaultValue={edit.budget} required /></Field>
             <Field label="Notes"><textarea name="notes" rows={3} defaultValue={edit.notes} /></Field>
             <ErrorNote error={save.error} />
             <div className="modal-actions"><Button type="button" variant="ghost" onClick={() => setEdit(null)}>Cancel</Button><Button type="submit" busy={save.isPending}>Save</Button></div>
@@ -299,7 +299,7 @@ export function CompassPage() {
         <Card className="card-pad"><Empty icon="sparkle" title="Compass is switched off">An HR Admin can turn it on in Settings.</Empty></Card>
       )}
       {data?.enabled && (
-        <div className="grid" style={{ gridTemplateColumns: 'minmax(0, 1fr) 280px', gap: 16 }}>
+        <div className="split">
           <Card className="card-pad">
             <div className="compass-log">
               {messages.length === 0 && <Empty icon="sparkle" title="Ask about the pipeline">Try one of the prompts, or write your own question.</Empty>}
@@ -310,7 +310,7 @@ export function CompassPage() {
                 </div>
               ))}
             </div>
-            <form className="row" style={{ marginTop: 16 }} onSubmit={(e) => { e.preventDefault(); if (text.trim()) ask.mutate(text.trim()); }}>
+            <form className="compass-ask" onSubmit={(e) => { e.preventDefault(); if (text.trim()) ask.mutate(text.trim()); }}>
               <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Ask about candidates, stages, or a rejection note" aria-label="Question" />
               <Button type="submit" busy={ask.isPending}>Ask</Button>
             </form>

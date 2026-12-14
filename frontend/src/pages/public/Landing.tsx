@@ -103,12 +103,12 @@ export function Landing() {
           <p className="lede">
             From “we need someone” to their first day: requests, jobs, interviews, offers, joining and referrals on one platform.
           </p>
-          <div className="row" style={{ marginTop: 28 }}>
+          <div className="row hero-actions">
             <Link to="/careers" className="btn btn-primary btn-md">Browse open roles <Icon name="chevR" size={18} /></Link>
             <Link to="/login" className="btn btn-secondary on-dark btn-md">Sign in to Odyssey</Link>
           </div>
         </div>
-        <div className="container"><JourneyPath points={J} dark /></div>
+        <div className="container journey-scroll"><JourneyPath points={J} dark /></div>
       </section>
 
       <section className="band">
@@ -175,7 +175,7 @@ export function Landing() {
                 <p className="lab">Points reward quality, not volume</p>
                 <div className="stack" style={{ gap: 9 }}>
                   {POINTS.map(([n, v]) => (
-                    <div className="funnel-row" key={n} style={{ gridTemplateColumns: '110px minmax(0,1fr) 54px' }}>
+                    <div className="funnel-row" key={n}>
                       <span>{n}</span><div className="bar-track"><div className="bar-fill lav" style={{ width: `${v / 2}%` }} /></div><b style={{ color: 'var(--lav-ink)' }}>+{v}</b>
                     </div>
                   ))}
