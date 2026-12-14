@@ -67,7 +67,7 @@ export function Pipeline() {
       </div>
       {isLoading && <Loading />}
       <ErrorNote error={error} />
-      {!isLoading && open.length === 0 && done.length === 0 && <Card><Empty icon="inbox" title="No candidates yet">Applications, referrals and sourced résumés appear here.</Empty></Card>}
+      {!isLoading && open.length === 0 && done.length === 0 && <Card><Empty icon="inbox" title="No candidates yet">Applications, referrals and sourced resumes appear here.</Empty></Card>}
 
       {view === 'board' && open.length + done.length > 0 && (
         <div className="board">

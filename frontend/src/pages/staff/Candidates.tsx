@@ -30,7 +30,7 @@ export function Candidates() {
       <Card>
         {isLoading && <Loading />}
         <ErrorNote error={error} />
-        {!isLoading && rows.length === 0 && <Empty icon="users" title="No candidates yet">Applications, referrals and sourced résumés appear here.</Empty>}
+        {!isLoading && rows.length === 0 && <Empty icon="users" title="No candidates yet">Applications, referrals and sourced resumes appear here.</Empty>}
         {rows.length > 0 && (
           <div className="table-wrap">
             <table className="table">
