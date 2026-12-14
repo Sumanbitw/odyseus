@@ -7,6 +7,8 @@ import { badRequest, conflict, notFound } from '../lib/errors.js';
 import { audit } from '../lib/audit.js';
 import { notify, notifyRole } from '../lib/notify.js';
 import { LEVELS, POINTS, awardPoints, levelFor, promoteRetention } from '../lib/referrals.js';
+import { profileInput, resumeInput, upsertCandidate } from '../lib/candidates.js';
+import { extractionFor } from '../lib/resumes.js';
 
 export const referralsRouter = Router();
 referralsRouter.use(authenticate);
@@ -17,9 +19,9 @@ const referSchema = z.object({
   jobId: z.string().uuid(),
   name: z.string().trim().min(2).max(120),
   email: z.string().trim().toLowerCase().email(),
-  phone: z.string().trim().max(40).optional(),
-  resumeUrl: z.string().trim().url().max(500).optional(),
   note: z.string().trim().max(2000).optional(),
+  ...profileInput,
+  ...resumeInput,
 });
 
 /** Refer in a minute. Duplicates are caught: the first referrer gets the credit. */
@@ -31,37 +33,33 @@ referralsRouter.post('/', requireRole(...STAFF), validate(referSchema), async (r
     const job = jr[0];
     if (!job || job.status !== 'active') throw conflict('This job is not open for referrals');
 
-    let { rows: cr } = await db.query('SELECT * FROM candidates WHERE lower(email) = $1', [b.email]);
-    if (!cr[0]) {
-      cr = (await db.query(
-        'INSERT INTO candidates (name, email, phone, resume_url) VALUES ($1,$2,$3,$4) RETURNING *',
-        [b.name, b.email, b.phone ?? null, b.resumeUrl ?? null],
-      )).rows;
-    }
-    const candidate = cr[0];
-
-    // first referrer wins
-    const { rows: prior } = await db.query(
-      `SELECT id FROM referrals WHERE job_id = $1 AND candidate_id = $2 AND status = 'active'`,
-      [job.id, candidate.id],
-    );
-    const { rows: existingApp } = await db.query(
-      'SELECT id FROM applications WHERE job_id = $1 AND candidate_id = $2',
-      [job.id, candidate.id],
-    );
-    if (prior[0] || existingApp[0]) {
-      const { rows } = await db.query(
-        `INSERT INTO referrals (job_id, referrer_id, candidate_id, application_id, note, status, duplicate_of)
-         VALUES ($1,$2,$3,$4,$5,'duplicate',$6) RETURNING *`,
-        [job.id, req.user.id, candidate.id, existingApp[0]?.id ?? null, b.note ?? null, prior[0]?.id ?? null],
+    const { rows: existing } = await db.query('SELECT id FROM candidates WHERE lower(email) = lower($1)', [b.email]);
+    if (existing[0]) {
+      const { rows: prior } = await db.query(
+        `SELECT id FROM referrals WHERE job_id = $1 AND candidate_id = $2 AND status = 'active'`,
+        [job.id, existing[0].id],
       );
-      await audit(db, req.user, 'referral.duplicate', 'referral', rows[0].id, { duplicateOf: prior[0]?.id ?? null });
-      return { referral: rows[0], duplicate: true };
+      const { rows: existingApp } = await db.query(
+        'SELECT id FROM applications WHERE job_id = $1 AND candidate_id = $2',
+        [job.id, existing[0].id],
+      );
+      if (prior[0] || existingApp[0]) {
+        const { rows } = await db.query(
+          `INSERT INTO referrals (job_id, referrer_id, candidate_id, application_id, note, status, duplicate_of)
+           VALUES ($1,$2,$3,$4,$5,'duplicate',$6) RETURNING *`,
+          [job.id, req.user.id, existing[0].id, existingApp[0]?.id ?? null, b.note ?? null, prior[0]?.id ?? null],
+        );
+        await audit(db, req.user, 'referral.duplicate', 'referral', rows[0].id, { duplicateOf: prior[0]?.id ?? null });
+        return { referral: rows[0], duplicate: true };
+      }
     }
+
+    const extracted = await extractionFor(db, b.resumeFileId, req.user.id);
+    const { candidate } = await upsertCandidate(db, b, extracted);
 
     const { rows: ar } = await db.query(
-      `INSERT INTO applications (job_id, candidate_id, source, resume_url) VALUES ($1,$2,'referral',$3) RETURNING id`,
-      [job.id, candidate.id, b.resumeUrl ?? candidate.resume_url],
+      `INSERT INTO applications (job_id, candidate_id, source, resume_url, resume_file_id) VALUES ($1,$2,'referral',$3,$4) RETURNING id`,
+      [job.id, candidate.id, b.resumeUrl ?? candidate.resume_url, b.resumeFileId ?? candidate.resume_file_id],
     );
     const { rows } = await db.query(
       `INSERT INTO referrals (job_id, referrer_id, candidate_id, application_id, note) VALUES ($1,$2,$3,$4,$5) RETURNING *`,

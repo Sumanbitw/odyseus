@@ -134,8 +134,19 @@ interviewsRouter.get('/:id', async (req, res) => {
   const list = await interviewsForApplication(null, ctx.id, req.user, { canReview: canManageApplication(req.user, ctx) });
   const interview = list.find((i) => i.id === req.params.id);
   if (!interview.isPanelist && !canManageApplication(req.user, ctx)) throw forbidden();
-  const { rows: cand } = await query('SELECT name, email, headline, resume_url FROM candidates WHERE id = $1', [ctx.candidate_id]);
-  res.json({ interview, candidate: cand[0], jobTitle: ctx.job_title });
+  const { rows: cand } = await query(
+    'SELECT name, email, headline, resume_url, resume_file_id FROM candidates WHERE id = $1',
+    [ctx.candidate_id],
+  );
+  res.json({
+    interview,
+    candidate: {
+      ...cand[0],
+      resume_url: ctx.resume_url || cand[0].resume_url,
+      resume_file_id: ctx.resume_file_id || cand[0].resume_file_id,
+    },
+    jobTitle: ctx.job_title,
+  });
 });
 
 const scorecardSchema = z.object({

@@ -12,6 +12,10 @@ import {
 import { feedbackStatus, interviewsForApplication } from '../lib/interviews.js';
 import { awardForApplication } from '../lib/referrals.js';
 import { getSettings } from '../lib/settings.js';
+import { profileInput, resumeInput, applyExtractedProfile, updateCandidateDetails, upsertCandidate, filledFromResume } from '../lib/candidates.js';
+import {
+  extractionFor, insertResumeFile, parseResumeBuffer, readUploadedResume, resumeUpload,
+} from '../lib/resumes.js';
 
 export const applicationsRouter = Router();
 applicationsRouter.use(authenticate);
@@ -68,28 +72,10 @@ applicationsRouter.get('/mine', requireRole('candidate'), async (req, res) => {
 
 /* ---------- create ---------- */
 
-async function upsertCandidate(db, { name, email, phone, resumeUrl, headline }) {
-  const { rows } = await db.query('SELECT * FROM candidates WHERE lower(email) = lower($1)', [email]);
-  if (rows[0]) {
-    await db.query(
-      `UPDATE candidates SET phone = COALESCE($2, phone), resume_url = COALESCE($3, resume_url),
-              headline = COALESCE($4, headline) WHERE id = $1`,
-      [rows[0].id, phone ?? null, resumeUrl ?? null, headline ?? null],
-    );
-    return { candidate: rows[0], existed: true };
-  }
-  const ins = await db.query(
-    'INSERT INTO candidates (name, email, phone, resume_url, headline) VALUES ($1,$2,$3,$4,$5) RETURNING *',
-    [name, email, phone ?? null, resumeUrl ?? null, headline ?? null],
-  );
-  return { candidate: ins.rows[0], existed: false };
-}
-
 export const applySchema = z.object({
   coverNote: z.string().trim().max(4000).optional(),
-  resumeUrl: z.string().trim().url().max(500).optional(),
-  phone: z.string().trim().max(40).optional(),
-  headline: z.string().trim().max(160).optional(),
+  ...profileInput,
+  ...resumeInput,
 });
 
 /** Candidate applies from the careers site. */
@@ -99,18 +85,18 @@ export async function applyToJob(req, res) {
     const { rows } = await db.query('SELECT * FROM jobs WHERE id = $1', [req.params.id]);
     const job = rows[0];
     if (!job || job.status !== 'active' || job.visibility !== 'public') throw notFound('This job is not open');
+    if (!b.resumeFileId) throw badRequest('Upload your resume to apply');
     const { rows: cr } = await db.query('SELECT * FROM candidates WHERE user_id = $1', [req.user.id]);
     if (!cr[0]) throw badRequest('Candidate profile missing');
-    await db.query(
-      `UPDATE candidates SET phone = COALESCE($2, phone), resume_url = COALESCE($3, resume_url),
-              headline = COALESCE($4, headline) WHERE id = $1`,
-      [cr[0].id, b.phone ?? null, b.resumeUrl ?? null, b.headline ?? null],
-    );
+    const extracted = await extractionFor(db, b.resumeFileId, req.user.id);
+    const candidate = await applyExtractedProfile(db, cr[0], extracted, {
+      resumeFileId: b.resumeFileId, resumeUrl: b.resumeUrl,
+    });
     const ins = await db
       .query(
-        `INSERT INTO applications (job_id, candidate_id, source, cover_note, resume_url)
-         VALUES ($1,$2,'careers_site',$3,$4) RETURNING *`,
-        [job.id, cr[0].id, b.coverNote ?? null, b.resumeUrl ?? cr[0].resume_url],
+        `INSERT INTO applications (job_id, candidate_id, source, cover_note, resume_url, resume_file_id)
+         VALUES ($1,$2,'careers_site',$3,$4,$5) RETURNING *`,
+        [job.id, candidate.id, b.coverNote ?? null, b.resumeUrl ?? candidate.resume_url, b.resumeFileId ?? null],
       )
       .catch((e) => {
         if (e.code === '23505') throw conflict('You have already applied to this job');
@@ -129,9 +115,8 @@ const sourceSchema = z.object({
   jobId: z.string().uuid(),
   name: z.string().trim().min(2).max(120),
   email: z.string().trim().toLowerCase().email(),
-  phone: z.string().trim().max(40).optional(),
-  resumeUrl: z.string().trim().url().max(500).optional(),
-  headline: z.string().trim().max(160).optional(),
+  ...profileInput,
+  ...resumeInput,
 });
 
 /** HR Admin adds a sourced résumé to the same pipeline. */
@@ -140,11 +125,13 @@ applicationsRouter.post('/', requireRole('hr_admin'), validate(sourceSchema), as
   const result = await tx(async (db) => {
     const { rows } = await db.query('SELECT * FROM jobs WHERE id = $1', [b.jobId]);
     if (!rows[0] || !['active', 'paused'].includes(rows[0].status)) throw conflict('Job is not open for applications');
-    const { candidate, existed } = await upsertCandidate(db, b);
+    const extracted = await extractionFor(db, b.resumeFileId, req.user.id);
+    const { candidate, existed } = await upsertCandidate(db, b, extracted);
     const ins = await db
       .query(
-        `INSERT INTO applications (job_id, candidate_id, source, resume_url) VALUES ($1,$2,'sourced',$3) RETURNING *`,
-        [b.jobId, candidate.id, b.resumeUrl ?? candidate.resume_url],
+        `INSERT INTO applications (job_id, candidate_id, source, resume_url, resume_file_id)
+         VALUES ($1,$2,'sourced',$3,$4) RETURNING *`,
+        [b.jobId, candidate.id, b.resumeUrl ?? candidate.resume_url, b.resumeFileId ?? candidate.resume_file_id],
       )
       .catch((e) => {
         if (e.code === '23505') throw conflict('This candidate is already in the pipeline for this job');
@@ -174,11 +161,19 @@ applicationsRouter.get('/:id', async (req, res) => {
   if (!manage && !isPanelist) throw forbidden();
 
   const { rows: cand } = await query('SELECT * FROM candidates WHERE id = $1', [ctx.candidate_id]);
+  const candidate = cand[0];
   const base = {
     id: ctx.id, stage: ctx.stage, source: ctx.source, createdAt: ctx.created_at, stageChangedAt: ctx.stage_changed_at,
-    jobId: ctx.job_id, jobTitle: ctx.job_title, candidate: cand[0], interviews,
-    coverNote: ctx.cover_note, resumeUrl: ctx.resume_url,
+    jobId: ctx.job_id, jobTitle: ctx.job_title, candidate, interviews,
+    coverNote: ctx.cover_note,
+    resumeUrl: ctx.resume_url || candidate.resume_url,
+    resumeFileId: ctx.resume_file_id || candidate.resume_file_id,
   };
+  if (!manage) {
+    delete candidate.current_ctc;
+    delete candidate.expected_ctc;
+    delete candidate.notice_period;
+  }
   if (!manage) return res.json({ application: base, canManage: false }); // interviewers: no offer, notes or history
 
   const offers = await query('SELECT * FROM offers WHERE application_id = $1 ORDER BY created_at DESC', [ctx.id]);
@@ -209,6 +204,53 @@ applicationsRouter.get('/:id', async (req, res) => {
     canManage: true,
     canAdmin: user.role === 'hr_admin',
   });
+});
+
+const profileSchema = z.object({
+  name: z.string().trim().min(2).max(120),
+  email: z.string().trim().toLowerCase().email(),
+  ...profileInput,
+});
+
+/** Recruiter corrects contact, compensation and notice details. */
+applicationsRouter.patch('/:id/profile', requireRole('hr_admin', 'manager'), validate(profileSchema), async (req, res) => {
+  const candidate = await tx(async (db) => {
+    const ctx = await loadApplicationContext(db, req.params.id);
+    assertCanManage(req.user, ctx);
+    const { rows } = await db.query('SELECT * FROM candidates WHERE id = $1 FOR UPDATE', [ctx.candidate_id]);
+    const updated = await updateCandidateDetails(db, rows[0], req.body);
+    await audit(db, req.user, 'candidate.updated', 'application', ctx.id, { email: updated.email });
+    return updated;
+  });
+  res.json({ candidate });
+});
+
+/** Store an uploaded résumé on this application and fill any empty profile fields from it. */
+applicationsRouter.post('/:id/resume', requireRole('hr_admin', 'manager'), resumeUpload, async (req, res) => {
+  const file = readUploadedResume(req.file);
+  const extracted = await parseResumeBuffer(file.buffer, file.fileName, file.mime);
+  const result = await tx(async (db) => {
+    const ctx = await loadApplicationContext(db, req.params.id);
+    assertCanManage(req.user, ctx);
+    const saved = await insertResumeFile(db, {
+      fileName: file.fileName, mime: file.mime, bytes: file.buffer, uploadedBy: req.user.id,
+    });
+    const { rows } = await db.query('SELECT * FROM candidates WHERE id = $1 FOR UPDATE', [ctx.candidate_id]);
+    const { patch, filled } = filledFromResume(rows[0], extracted);
+    const sets = ['resume_file_id = $2'];
+    const params = [rows[0].id, saved.id];
+    let n = 3;
+    for (const [column, value] of Object.entries(patch)) {
+      sets.push(`${column} = $${n}`);
+      params.push(value);
+      n += 1;
+    }
+    await db.query(`UPDATE candidates SET ${sets.join(', ')} WHERE id = $1`, params);
+    await db.query('UPDATE applications SET resume_file_id = $2 WHERE id = $1', [ctx.id, saved.id]);
+    await audit(db, req.user, 'candidate.resume_uploaded', 'application', ctx.id, { fileName: saved.fileName, filled });
+    return { resumeFileId: saved.id, fileName: saved.fileName, filled };
+  });
+  res.json(result);
 });
 
 /* ---------- stage moves ---------- */
