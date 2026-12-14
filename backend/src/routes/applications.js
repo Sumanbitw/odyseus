@@ -181,21 +181,19 @@ applicationsRouter.get('/:id', async (req, res) => {
   };
   if (!manage) return res.json({ application: base, canManage: false }); // interviewers: no offer, notes or history
 
-  const [offers, onboarding, history, referral, feedback] = await Promise.all([
-    query('SELECT * FROM offers WHERE application_id = $1 ORDER BY created_at DESC', [ctx.id]),
-    query('SELECT * FROM onboarding_items WHERE application_id = $1 ORDER BY category, title', [ctx.id]),
-    query(
-      `SELECT id, actor_name, action, details, created_at FROM audit_log
-        WHERE entity_type = 'application' AND entity_id = $1 ORDER BY created_at, id`,
-      [ctx.id],
-    ),
-    query(
-      `SELECT rf.id, rf.status, rf.reward_status, u.name AS referrer_name FROM referrals rf
-         JOIN users u ON u.id = rf.referrer_id WHERE rf.application_id = $1`,
-      [ctx.id],
-    ),
-    feedbackStatus(null, ctx.id),
-  ]);
+  const offers = await query('SELECT * FROM offers WHERE application_id = $1 ORDER BY created_at DESC', [ctx.id]);
+  const onboarding = await query('SELECT * FROM onboarding_items WHERE application_id = $1 ORDER BY category, title', [ctx.id]);
+  const history = await query(
+    `SELECT id, actor_name, action, details, created_at FROM audit_log
+      WHERE entity_type = 'application' AND entity_id = $1 ORDER BY created_at, id`,
+    [ctx.id],
+  );
+  const referral = await query(
+    `SELECT rf.id, rf.status, rf.reward_status, u.name AS referrer_name FROM referrals rf
+       JOIN users u ON u.id = rf.referrer_id WHERE rf.application_id = $1`,
+    [ctx.id],
+  );
+  const feedback = await feedbackStatus(null, ctx.id);
   res.json({
     application: {
       ...base,
