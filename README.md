@@ -6,13 +6,13 @@ employee referral programme with points, levels and a reward lifecycle.
 
 | Layer    | Stack                                              |
 | -------- | -------------------------------------------------- |
-| Database | PostgreSQL 16                                      |
+| Database | Supabase (PostgreSQL)                              |
 | API      | Node.js 20+, Express 5, `pg`, Zod, JWT             |
 | Frontend | React 18, TypeScript, Vite, React Router, TanStack Query |
 
 ```
 odyseus/
-├── docker-compose.yml     PostgreSQL for local dev
+├── docker-compose.yml     optional local PostgreSQL
 ├── backend/               Express API (src/routes, src/lib, src/db/migrations)
 └── frontend/              React + TypeScript app (src/pages, src/components)
 ```
@@ -20,12 +20,9 @@ odyseus/
 ## Run it
 
 ```bash
-# 1. database (or point DATABASE_URL at any Postgres 13+)
-docker compose up -d
-
-# 2. API  → http://localhost:4000
+# 1. API  → http://localhost:4000
+#    Settings live in backend/.env (Supabase URL, JWT secret, CORS).
 cd backend
-cp .env.example .env
 npm install
 npm run db:reset        # applies migrations and loads demo data
 npm run dev
@@ -95,7 +92,8 @@ Application stages: `applied → screening → shortlisted → interview → sel
 
 `backend/test/journey.test.js` walks the whole journey against a real Postgres, including the
 rules above (hidden scorecards, two-key offers, duplicate referrals, paying a reward once).
-**It wipes the schema**, so give it a throwaway database:
+**It wipes the schema**, so give it a throwaway database (local Postgres from `docker compose`,
+not the Supabase project the app uses):
 
 ```bash
 cd backend

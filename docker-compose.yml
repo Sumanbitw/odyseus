@@ -1,5 +1,6 @@
-# PostgreSQL for local development.  `docker compose up -d`
-# The defaults match backend/.env.example, so no configuration is needed.
+# Optional local PostgreSQL (`docker compose up -d`).
+# The app uses Supabase when DATABASE_URL points at db.<project-ref>.supabase.co.
+# Use this database for TEST_DATABASE_URL. Do not point tests at the Supabase project.
 services:
   db:
     image: postgres:16-alpine
