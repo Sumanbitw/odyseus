@@ -162,10 +162,24 @@ export interface ApplicationDetail {
   stageChangedAt: string;
   jobId: string;
   jobTitle: string;
-  candidate: { id: string; name: string; email: string; phone: string | null; headline: string | null; resumeUrl: string | null };
+  candidate: {
+    id: string;
+    name: string;
+    email: string;
+    phone: string | null;
+    headline: string | null;
+    resumeUrl: string | null;
+    resumeFileId: string | null;
+    linkedinUrl: string | null;
+    currentLocation: string | null;
+    currentCtc?: string | null;
+    expectedCtc?: string | null;
+    noticePeriod?: string | null;
+  };
   interviews: Interview[];
   coverNote: string | null;
   resumeUrl: string | null;
+  resumeFileId: string | null;
   screeningNotes?: string | null;
   rejectionReason?: string | null;
   selectionExceptionReason?: string | null;
