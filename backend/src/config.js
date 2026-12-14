@@ -9,6 +9,6 @@ export const config = {
   isProd: process.env.NODE_ENV === 'production',
 };
 
-if (config.isProd && config.jwtSecret === 'dev-only-secret-change-me') {
-  throw new Error('JWT_SECRET must be set in production');
-}
+/** True when production is still using the public sample secret. */
+export const jwtSecretMissing =
+  config.isProd && config.jwtSecret === 'dev-only-secret-change-me';

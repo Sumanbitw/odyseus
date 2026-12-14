@@ -31,10 +31,12 @@ export function createApp() {
   if (process.env.NODE_ENV !== 'test') app.use(morgan('dev'));
   app.use(camelizeResponses);
 
-  app.get('/api/health', async (_req, res) => {
+  const health = async (_req, res) => {
     await pool.query('SELECT 1');
     res.json({ status: 'ok', service: 'odyssey-api' });
-  });
+  };
+  app.get('/api', health);
+  app.get('/api/health', health);
 
   app.use('/api/auth', authRouter);
   app.use('/api/users', usersRouter);

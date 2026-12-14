@@ -1,15 +1,22 @@
 import jwt from 'jsonwebtoken';
-import { config } from '../config.js';
+import { config, jwtSecretMissing } from '../config.js';
 import { query } from '../db/pool.js';
-import { forbidden, unauthorized } from '../lib/errors.js';
+import { forbidden, HttpError, unauthorized } from '../lib/errors.js';
 
-export const signToken = (user) =>
-  jwt.sign({ sub: user.id, role: user.role }, config.jwtSecret, { expiresIn: config.jwtExpiresIn });
+function requireJwtSecret() {
+  if (jwtSecretMissing) throw new HttpError(500, 'JWT_SECRET must be set in production');
+}
+
+export const signToken = (user) => {
+  requireJwtSecret();
+  return jwt.sign({ sub: user.id, role: user.role }, config.jwtSecret, { expiresIn: config.jwtExpiresIn });
+};
 
 async function loadUser(req) {
   const header = req.headers.authorization || '';
   const token = header.startsWith('Bearer ') ? header.slice(7) : null;
   if (!token) return null;
+  requireJwtSecret();
   let payload;
   try {
     payload = jwt.verify(token, config.jwtSecret);
