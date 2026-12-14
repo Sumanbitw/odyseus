@@ -63,3 +63,6 @@ export function createApp() {
   app.use(errorHandler);
   return app;
 }
+
+// Vercel loads this file and requires a default export that is the Express app.
+export default createApp();
