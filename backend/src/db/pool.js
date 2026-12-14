@@ -6,7 +6,15 @@ pg.types.setTypeParser(1700, (v) => parseFloat(v));
 pg.types.setTypeParser(20, (v) => parseInt(v, 10));
 pg.types.setTypeParser(1082, (v) => v);
 
-export const pool = new pg.Pool({ connectionString: config.databaseUrl, max: 10 });
+const supabase = /supabase\.co/.test(config.databaseUrl);
+
+export const pool = new pg.Pool({
+  connectionString: config.databaseUrl,
+  max: 10,
+  connectionTimeoutMillis: 15000,
+  // Supabase requires TLS. Local Postgres does not.
+  ...(supabase ? { ssl: { rejectUnauthorized: false } } : {}),
+});
 
 export const query = (text, params) => pool.query(text, params);
 

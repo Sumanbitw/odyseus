@@ -2,7 +2,7 @@
   "name": "odyssey-api",
   "version": "0.1.0",
   "private": true,
-  "description": "Odyssey ATS API (Express + PostgreSQL)",
+  "description": "Odyssey ATS API (Express + Supabase Postgres)",
   "type": "module",
   "engines": {
     "node": ">=20"

@@ -8,6 +8,25 @@ const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), 'migrations'
 export async function migrate({ reset = false } = {}) {
   if (reset) {
     await pool.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
+    await pool.query('GRANT ALL ON SCHEMA public TO public');
+    const { rows: supabaseRoles } = await pool.query(
+      "SELECT 1 FROM pg_roles WHERE rolname = 'anon'",
+    );
+    if (supabaseRoles.length) {
+      await pool.query(
+        'GRANT USAGE ON SCHEMA public TO postgres, anon, authenticated, service_role',
+      );
+      await pool.query('GRANT ALL ON SCHEMA public TO postgres, service_role');
+      await pool.query(
+        'ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO postgres, service_role',
+      );
+      await pool.query(
+        'ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON FUNCTIONS TO postgres, service_role',
+      );
+      await pool.query(
+        'ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO postgres, service_role',
+      );
+    }
     console.log('Schema reset');
   }
   await pool.query(`CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -31,6 +50,19 @@ export async function migrate({ reset = false } = {}) {
       client.release();
     }
   }
+  // The Express API connects as the table owner, which bypasses row level security.
+  // Enabling it with no policies blocks the public Supabase Data API (anon key)
+  // from reading password hashes and other tables.
+  await pool.query(`
+    DO $$
+    DECLARE r record;
+    BEGIN
+      FOR r IN SELECT tablename FROM pg_tables WHERE schemaname = 'public'
+      LOOP
+        EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', r.tablename);
+      END LOOP;
+    END $$
+  `);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
