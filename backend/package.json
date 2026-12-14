@@ -13,7 +13,7 @@
     "migrate": "node src/db/migrate.js",
     "seed": "node src/db/seed.js",
     "db:reset": "node src/db/migrate.js --reset && node src/db/seed.js",
-    "test": "node --test --test-concurrency=1 test/journey.test.js"
+    "test": "node --test --test-concurrency=1 test/cvParse.test.js test/journey.test.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
@@ -23,8 +23,12 @@
     "express-rate-limit": "^8.7.5",
     "helmet": "^8.0.0",
     "jsonwebtoken": "^9.0.2",
+    "mammoth": "^1.13.1",
     "morgan": "^1.10.0",
+    "multer": "^2.5.0",
+    "pdf-lib": "^1.17.1",
     "pg": "^8.13.0",
+    "unpdf": "^3.1.0",
     "zod": "^4.6.7"
   }
 }
