@@ -1,11 +1,13 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
-import { ApiError, api, patch, post, useAct, useGet } from '../../api/client';
+import { ApiError, api, patch, post, uploadApplicationResume, useAct, useGet } from '../../api/client';
 import type { ApplicationDetail, Interview, OnboardingItem, Stage, User } from '../../api/types';
 import { Badge, Button, Card, ErrorNote, Field, Loading, Modal, PageHeader, ReasonModal, StageBadge } from '../../components/ui';
 import { Icon } from '../../components/Icon';
 import { OfferActions } from '../../components/OfferActions';
+import { OpenResume, localResumeName, webResumeUrl } from '../../components/ResumeFile';
+import { LinkedInValue, ProfileFields, type ProfileDraft } from '../../components/CandidateFields';
 import { useToast } from '../../components/Toast';
 import {
   MODE_LABEL, OFFER_LABEL, OFFER_TONE, RECOMMENDATION_LABEL, REWARD_LABEL, SOURCE_LABEL, STAGE_LABEL, actionLabel, dateOnly,
@@ -68,21 +70,117 @@ export function ApplicationPage() {
   );
 }
 
+const FILLED_LABEL: Record<string, string> = {
+  phone: 'phone', linkedinUrl: 'LinkedIn', currentCtc: 'current CTC', expectedCtc: 'expected CTC',
+  noticePeriod: 'notice period', currentLocation: 'location', headline: 'headline',
+};
+
 function CandidateCard({ a, canManage }: { a: ApplicationDetail; canManage: boolean }) {
+  const toast = useToast();
+  const [editing, setEditing] = useState(false);
+  const upload = useAct(
+    (file: File) => uploadApplicationResume(a.id, file),
+    (r) => {
+      const names = r.filled.map((key) => FILLED_LABEL[key] || key);
+      toast(names.length
+        ? `Resume saved. Filled ${names.join(', ')} from the CV.`
+        : 'Resume saved. Nothing new could be read from it, so enter the missing details.');
+    },
+  );
+  const c = a.candidate;
+  const fileId = a.resumeFileId || c.resumeFileId;
+  const resumeUrl = a.resumeUrl || c.resumeUrl;
+  const localName = !fileId ? localResumeName(resumeUrl) : null;
+  const webLink = webResumeUrl(resumeUrl);
   return (
     <Card className="card-pad">
-      <h3 className="card-title" style={{ marginBottom: 14 }}>Candidate</h3>
-      <dl className="kv">
-        <dt>Email</dt><dd><a href={`mailto:${a.candidate.email}`}>{a.candidate.email}</a></dd>
-        <dt>Phone</dt><dd>{a.candidate.phone ?? '–'}</dd>
-        <dt>Headline</dt><dd>{a.candidate.headline ?? '–'}</dd>
-        <dt>Résumé</dt><dd>{a.resumeUrl ? <a href={a.resumeUrl} target="_blank" rel="noreferrer">Open résumé</a> : '–'}</dd>
-        <dt>Applied</dt><dd>{dateOnly(a.createdAt)}</dd>
-        {a.coverNote && (<><dt>Cover note</dt><dd className="pre">{a.coverNote}</dd></>)}
-        {canManage && a.referral && (<><dt>Referred by</dt><dd>{a.referral.referrerName}</dd></>)}
-        {canManage && a.selectionExceptionReason && (<><dt>Selection exception</dt><dd>{a.selectionExceptionReason}</dd></>)}
-      </dl>
+      <div className="spread" style={{ marginBottom: 16 }}>
+        <h3 className="card-title">Candidate</h3>
+        {canManage && <Button size="sm" variant="ghost" onClick={() => setEditing(true)}>Edit details</Button>}
+      </div>
+      <div className="profile-facts">
+        <Fact label="Email"><a href={`mailto:${c.email}`}>{c.email}</a></Fact>
+        <Fact label="Phone" empty={!c.phone}>{c.phone || 'Not added'}</Fact>
+        <Fact label="LinkedIn" empty={!c.linkedinUrl}>{c.linkedinUrl ? <LinkedInValue value={c.linkedinUrl} /> : 'Not added'}</Fact>
+        <Fact label="Location" empty={!c.currentLocation}>{c.currentLocation || 'Not added'}</Fact>
+        <Fact label="Headline" empty={!c.headline}>{c.headline || 'Not added'}</Fact>
+        <Fact label="Applied">{dateOnly(a.createdAt)}</Fact>
+        {canManage && (
+          <>
+            <Fact label="Current CTC" empty={!c.currentCtc}>{c.currentCtc || 'Not added'}</Fact>
+            <Fact label="Expected CTC" empty={!c.expectedCtc}>{c.expectedCtc || 'Not added'}</Fact>
+            <Fact label="Notice period" empty={!c.noticePeriod}>{c.noticePeriod || 'Not added'}</Fact>
+          </>
+        )}
+        {canManage && a.referral && <Fact label="Referred by">{a.referral.referrerName}</Fact>}
+        {a.coverNote && <div className="span-2"><Fact label="Cover note"><span className="pre">{a.coverNote}</span></Fact></div>}
+        {canManage && a.selectionExceptionReason && <div className="span-2"><Fact label="Selection exception">{a.selectionExceptionReason}</Fact></div>}
+      </div>
+      <div className="resume-row">
+        <div>
+          <span className="k">Resume</span>
+          {localName ? <div className="v">{localName}</div> : <div className={`v ${fileId || webLink ? '' : 'muted'}`}>{fileId ? 'Saved on this profile' : webLink ? 'Web link' : 'Not uploaded'}</div>}
+          {localName && <p className="small muted" style={{ margin: '4px 0 0', maxWidth: 420 }}>This file is on another computer, so it cannot be opened here. Upload the PDF to view it.</p>}
+        </div>
+        <div className="row">
+          <OpenResume resumeFileId={fileId} resumeUrl={resumeUrl} />
+          {canManage && (
+            <label className="btn btn-secondary btn-sm">
+              {upload.isPending ? 'Reading…' : fileId ? 'Replace resume' : 'Upload resume'}
+              <input
+                type="file"
+                accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                style={{ display: 'none' }}
+                disabled={upload.isPending}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = '';
+                  if (file) upload.mutate(file);
+                }}
+              />
+            </label>
+          )}
+        </div>
+      </div>
+      <ErrorNote error={upload.error} />
+      {editing && <EditCandidate a={a} onClose={() => setEditing(false)} />}
     </Card>
+  );
+}
+
+function Fact({ label, children, empty }: { label: string; children: ReactNode; empty?: boolean }) {
+  return (
+    <div>
+      <span className="k">{label}</span>
+      <div className={empty ? 'v muted' : 'v'}>{children}</div>
+    </div>
+  );
+}
+
+function EditCandidate({ a, onClose }: { a: ApplicationDetail; onClose: () => void }) {
+  const toast = useToast();
+  const c = a.candidate;
+  const [draft, setDraft] = useState<ProfileDraft>({
+    name: c.name, email: c.email, phone: c.phone ?? '', linkedinUrl: c.linkedinUrl ?? '',
+    headline: c.headline ?? '', currentCtc: c.currentCtc ?? '', expectedCtc: c.expectedCtc ?? '',
+    noticePeriod: c.noticePeriod ?? '', currentLocation: c.currentLocation ?? '',
+  });
+  const save = useAct(
+    () => patch(`/applications/${a.id}/profile`, draft),
+    () => { toast('Candidate details saved'); onClose(); },
+  );
+  return (
+    <Modal title="Candidate details" onClose={onClose} wide>
+      <form className="form" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
+        <ProfileFields draft={draft} onChange={(key, value) => setDraft({ ...draft, [key]: value })} />
+        <p className="small muted">Leave a box empty when that detail is not known yet.</p>
+        <ErrorNote error={save.error} />
+        <div className="modal-actions">
+          <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
+          <Button type="submit" busy={save.isPending}>Save</Button>
+        </div>
+      </form>
+    </Modal>
   );
 }
 
@@ -327,7 +425,7 @@ function ScheduleModal({ a, onClose }: { a: ApplicationDetail; onClose: () => vo
           <div className="form-row">
             <Field label="Date & time"><input type="datetime-local" value={form.scheduledAt} onChange={set('scheduledAt')} required /></Field>
             <Field label="Duration (min)"><input type="number" min={10} step={5} value={form.durationMin} onChange={set('durationMin')} /></Field>
-            <Field label={form.mode === 'in_person' ? 'Room / address' : 'Meeting link'}><input value={form.location} onChange={set('location')} /></Field>
+            <Field label={form.mode === 'in_person' ? 'Room / address' : 'Meeting link'} hint={form.mode === 'in_person' ? undefined : 'Paste the link. It is included in the invitation.'}><input value={form.location} onChange={set('location')} placeholder={form.mode === 'google_meet' ? 'https://meet.google.com/…' : 'https://'} /></Field>
           </div>
           <Field label="Interview panel" hint="Every interviewer scores independently. Scorecards stay hidden until each submits.">
             <div className="row" style={{ gap: 8 }}>

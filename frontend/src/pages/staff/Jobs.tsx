@@ -4,6 +4,8 @@ import { useAuth } from '../../auth/AuthContext';
 import { api, patch, post, useAct, useGet } from '../../api/client';
 import type { ApplicationRow, Job } from '../../api/types';
 import { Badge, Button, Card, Empty, ErrorNote, Field, Loading, Modal, PageHeader, StageBadge, Tabs } from '../../components/ui';
+import { ResumePicker } from '../../components/ResumeFile';
+import { EMPTY_PROFILE, ProfileFields, fillDraft, type ProfileDraft } from '../../components/CandidateFields';
 import { Icon } from '../../components/Icon';
 import { EMPLOYMENT_LABEL, SOURCE_LABEL, dateOnly, money, timeAgo } from '../../lib/format';
 import { useToast } from '../../components/Toast';
@@ -112,7 +114,7 @@ export function JobManage() {
           <Card>
             <div className="card-pad" style={{ paddingBottom: 0 }}><h3 className="card-title">Candidates</h3></div>
             {apps.isLoading && <Loading />}
-            {apps.data?.applications.length === 0 && <Empty icon="inbox" title="No candidates yet">Applications, referrals and sourced résumés will land here.</Empty>}
+            {apps.data?.applications.length === 0 && <Empty icon="inbox" title="No candidates yet">Applications, referrals and sourced resumes will land here.</Empty>}
             {(apps.data?.applications.length ?? 0) > 0 && (
               <div className="table-wrap">
                 <table className="table">
@@ -177,30 +179,28 @@ function EditJob({ job, onClose }: { job: Job; onClose: () => void }) {
 
 function SourceCandidate({ jobId, onClose }: { jobId: string; onClose: () => void }) {
   const toast = useToast();
+  const [draft, setDraft] = useState<ProfileDraft>(EMPTY_PROFILE);
+  const [resumeFileId, setResumeFileId] = useState<string | undefined>();
+  const [note, setNote] = useState('');
   const add = useAct(
     (b: Record<string, unknown>) => api<{ duplicateProfile: boolean }>('/applications', { method: 'POST', body: b }),
     (r) => { toast(r.duplicateProfile ? 'Added. This person already had a profile, so it was reused.' : 'Candidate added to the pipeline'); onClose(); },
   );
   return (
-    <Modal title="Add a sourced candidate" onClose={onClose}>
+    <Modal title="Add a sourced candidate" onClose={onClose} wide>
       <form
         className="form"
         onSubmit={(e) => {
           e.preventDefault();
-          const f = new FormData(e.currentTarget);
           add.mutate({
-            jobId, name: String(f.get('name')), email: String(f.get('email')), phone: String(f.get('phone')) || undefined,
-            resumeUrl: String(f.get('resumeUrl')) || undefined, headline: String(f.get('headline')) || undefined,
+            jobId, ...draft, resumeFileId,
           });
         }}
       >
-        <Field label="Full name"><input name="name" required /></Field>
-        <Field label="Email" hint="Duplicate profiles are flagged and merged by email"><input name="email" type="email" required /></Field>
-        <div className="form-row">
-          <Field label="Phone"><input name="phone" /></Field>
-          <Field label="Headline"><input name="headline" placeholder="Backend engineer, 6 yrs" /></Field>
-        </div>
-        <Field label="Résumé link"><input name="resumeUrl" type="url" placeholder="https://" /></Field>
+        <ResumePicker onParsed={(id, extracted) => { setResumeFileId(id); setDraft((d) => fillDraft(d, extracted)); setNote('Filled from the resume. Correct anything that looks wrong.'); }} />
+        {note && <p className="small muted">{note}</p>}
+        <ProfileFields draft={draft} onChange={(key, value) => setDraft({ ...draft, [key]: value })} />
+        <p className="small muted">Profiles are merged when the email already exists. Clear a box if the resume got it wrong.</p>
         <ErrorNote error={add.error} />
         <div className="modal-actions"><Button type="button" variant="ghost" onClick={onClose}>Cancel</Button><Button type="submit" busy={add.isPending}>Add to pipeline</Button></div>
       </form>
